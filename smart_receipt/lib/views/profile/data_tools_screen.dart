@@ -74,10 +74,11 @@ class _DataToolsScreenState extends State<DataToolsScreen> {
               const SizedBox(height: 12),
             ],
             _Section(
-              title: 'Laporan bulanan (CSV)',
+              title: 'Laporan bulanan',
               description:
-                  'Berisi tanggal, merchant, kategori, total, dan sumber '
-                  '(struk atau manual). Bisa dibuka di Excel atau Google Sheets.',
+                  'PDF: ringkasan, arus kas, grafik kategori, toko terbanyak, '
+                  'dan daftar transaksi, siap dibagikan atau dicetak. CSV: data '
+                  'mentah untuk Excel atau Google Sheets.',
               child: Column(
                 children: [
                   Row(
@@ -107,9 +108,19 @@ class _DataToolsScreenState extends State<DataToolsScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  if (vm.canExportPdf) ...[
+                    CustomButton(
+                      label: 'Laporan PDF',
+                      icon: AppIcons.fileText,
+                      isLoading: vm.isBusy,
+                      onPressed: () => vm.exportMonthPdf(_month),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   CustomButton(
-                    label: 'Bagikan laporan',
+                    label: 'Bagikan CSV (Excel)',
                     icon: AppIcons.fileText,
+                    variant: CustomButtonVariant.secondary,
                     isLoading: vm.isBusy,
                     onPressed: () => vm.exportMonth(_month),
                   ),

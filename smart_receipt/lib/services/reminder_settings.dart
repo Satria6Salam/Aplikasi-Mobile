@@ -9,6 +9,7 @@ class ReminderSettings {
     this.reminderMinute = 0,
     this.weeklySummary = true,
     this.budgetAlerts = true,
+    this.spendingAlerts = true,
   });
 
   final bool notificationsEnabled;
@@ -18,12 +19,16 @@ class ReminderSettings {
   final bool weeklySummary;
   final bool budgetAlerts;
 
+  /// Pengingat saat pola belanja melonjak dari kebiasaan.
+  final bool spendingAlerts;
+
   static const String _keyEnabled = 'notif_enabled';
   static const String _keyDaily = 'notif_daily';
   static const String _keyHour = 'notif_hour';
   static const String _keyMinute = 'notif_minute';
   static const String _keyWeekly = 'notif_weekly';
   static const String _keyBudget = 'notif_budget';
+  static const String _keySpending = 'notif_spending';
 
   /// Membaca pengaturan; nilai default dipakai bila belum pernah disimpan.
   static Future<ReminderSettings> load() async {
@@ -37,6 +42,7 @@ class ReminderSettings {
       reminderMinute: prefs.getInt(_keyMinute) ?? defaults.reminderMinute,
       weeklySummary: prefs.getBool(_keyWeekly) ?? defaults.weeklySummary,
       budgetAlerts: prefs.getBool(_keyBudget) ?? defaults.budgetAlerts,
+      spendingAlerts: prefs.getBool(_keySpending) ?? defaults.spendingAlerts,
     );
   }
 
@@ -48,6 +54,7 @@ class ReminderSettings {
     await prefs.setInt(_keyMinute, reminderMinute);
     await prefs.setBool(_keyWeekly, weeklySummary);
     await prefs.setBool(_keyBudget, budgetAlerts);
+    await prefs.setBool(_keySpending, spendingAlerts);
   }
 
   ReminderSettings copyWith({
@@ -57,6 +64,7 @@ class ReminderSettings {
     int? reminderMinute,
     bool? weeklySummary,
     bool? budgetAlerts,
+    bool? spendingAlerts,
   }) {
     return ReminderSettings(
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
@@ -65,6 +73,7 @@ class ReminderSettings {
       reminderMinute: reminderMinute ?? this.reminderMinute,
       weeklySummary: weeklySummary ?? this.weeklySummary,
       budgetAlerts: budgetAlerts ?? this.budgetAlerts,
+      spendingAlerts: spendingAlerts ?? this.spendingAlerts,
     );
   }
 }

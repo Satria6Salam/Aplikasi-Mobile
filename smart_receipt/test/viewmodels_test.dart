@@ -24,6 +24,7 @@ import 'package:smart_receipt/services/image_storage_service.dart';
 import 'package:smart_receipt/services/ml_service.dart';
 import 'package:smart_receipt/services/ocr_service.dart';
 import 'package:smart_receipt/services/parsing_service.dart';
+import 'package:smart_receipt/services/correction_memory.dart';
 import 'package:smart_receipt/viewmodels/auth_viewmodel.dart';
 import 'package:smart_receipt/viewmodels/dashboard_viewmodel.dart';
 import 'package:smart_receipt/viewmodels/scan_viewmodel.dart';
@@ -180,7 +181,8 @@ class FakeTransactionRepository extends Fake implements TransactionRepository {
     return <LabeledItem>[];
   }
 
-  Iterable<TransactionModel> _between(int userId, DateTime start, DateTime end) {
+  Iterable<TransactionModel> _between(
+      int userId, DateTime start, DateTime end) {
     return stored.where((TransactionModel t) {
       final DateTime d = t.transactionDate;
       return t.userId == userId && !d.isBefore(start) && d.isBefore(end);
@@ -436,7 +438,8 @@ Future<AuthViewModel> buildLoggedInAuth() async {
     userRepository: FakeUserRepository(),
     sessionRepository: FakeSessionRepository(),
   );
-  await auth.register(name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
+  await auth.register(
+      name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
   await auth.login(email: 'budi@mail.com', password: 'rahasia1');
   return auth;
 }
@@ -461,6 +464,7 @@ Future<ScanViewModel> buildScan({
   FakeImageFormatService? formatService,
   FakeImagePickerService? pickerService,
   FakeImageEnhancementService? enhancementService,
+  CorrectionMemory? correctionMemory,
   void Function()? onSaved,
 }) async {
   final AuthViewModel auth = await buildLoggedInAuth();
@@ -477,6 +481,7 @@ Future<ScanViewModel> buildScan({
     imageFormatService: formatService ?? FakeImageFormatService(),
     imagePickerService: pickerService ?? FakeImagePickerService(),
     imageEnhancementService: enhancementService,
+    correctionMemory: correctionMemory,
     onTransactionSaved: onSaved,
   );
 }
@@ -535,7 +540,8 @@ void main() {
     });
 
     test('registrasi dengan email yang sudah dipakai ditolak', () async {
-      await auth.register(name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
+      await auth.register(
+          name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
       final bool ok = await auth.register(
         name: 'Budi Dua',
         email: 'BUDI@mail.com',
@@ -546,8 +552,10 @@ void main() {
     });
 
     test('login berhasil menyimpan sesi', () async {
-      await auth.register(name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
-      final bool ok = await auth.login(email: 'budi@mail.com', password: 'rahasia1');
+      await auth.register(
+          name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
+      final bool ok =
+          await auth.login(email: 'budi@mail.com', password: 'rahasia1');
       expect(ok, isTrue);
       expect(auth.isLoggedIn, isTrue);
       expect(auth.currentUser?.name, 'Budi');
@@ -555,8 +563,10 @@ void main() {
     });
 
     test('password salah menampilkan pesan galat', () async {
-      await auth.register(name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
-      final bool ok = await auth.login(email: 'budi@mail.com', password: 'salah123');
+      await auth.register(
+          name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
+      final bool ok =
+          await auth.login(email: 'budi@mail.com', password: 'salah123');
       expect(ok, isFalse);
       expect(auth.isLoggedIn, isFalse);
       expect(auth.errorMessage, 'Username atau Password salah');
@@ -565,7 +575,8 @@ void main() {
     test('format email salah ditolak sebelum ke database', () async {
       final bool ok = await auth.login(email: 'abc', password: 'rahasia1');
       expect(ok, isFalse);
-      expect(auth.errorMessage, 'Format email tidak valid (contoh: nama@email.com)');
+      expect(auth.errorMessage,
+          'Format email tidak valid (contoh: nama@email.com)');
     });
 
     test('login dikunci sementara setelah 5 kali gagal', () async {
@@ -575,7 +586,8 @@ void main() {
         sessionRepository: session,
         clock: () => now,
       );
-      await locked.register(name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
+      await locked.register(
+          name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
 
       for (int i = 0; i < AuthViewModel.maxFailedAttempts; i++) {
         await locked.login(email: 'budi@mail.com', password: 'salah123');
@@ -583,16 +595,19 @@ void main() {
       expect(locked.errorMessage, contains('Terlalu banyak percobaan gagal'));
 
       // Password benar pun ditolak selama masih terkunci.
-      expect(await locked.login(email: 'budi@mail.com', password: 'rahasia1'), isFalse);
+      expect(await locked.login(email: 'budi@mail.com', password: 'rahasia1'),
+          isFalse);
       expect(locked.errorMessage, contains('Coba lagi dalam'));
 
       // Setelah masa kunci lewat, login normal kembali.
       now = now.add(const Duration(seconds: 31));
-      expect(await locked.login(email: 'budi@mail.com', password: 'rahasia1'), isTrue);
+      expect(await locked.login(email: 'budi@mail.com', password: 'rahasia1'),
+          isTrue);
     });
 
     test('sesi tersimpan dipulihkan oleh checkSession', () async {
-      await auth.register(name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
+      await auth.register(
+          name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
       await auth.login(email: 'budi@mail.com', password: 'rahasia1');
 
       final AuthViewModel restarted = AuthViewModel(
@@ -608,7 +623,8 @@ void main() {
     });
 
     test('logout menghapus sesi', () async {
-      await auth.register(name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
+      await auth.register(
+          name: 'Budi', email: 'budi@mail.com', password: 'rahasia1');
       await auth.login(email: 'budi@mail.com', password: 'rahasia1');
       await auth.logout();
       expect(auth.isLoggedIn, isFalse);
@@ -641,7 +657,8 @@ void main() {
 
     test('validator password registrasi', () {
       expect(AuthViewModel.validatePassword(''), 'Password wajib diisi');
-      expect(AuthViewModel.validatePassword('abc12'), 'Password minimal 8 karakter');
+      expect(AuthViewModel.validatePassword('abc12'),
+          'Password minimal 8 karakter');
       expect(
         AuthViewModel.validatePassword('abcdefgh'),
         'Password harus mengandung angka',
@@ -664,7 +681,8 @@ void main() {
     test('kekuatan password', () {
       expect(AuthViewModel.evaluatePassword(''), PasswordStrength.empty);
       expect(AuthViewModel.evaluatePassword('abc'), PasswordStrength.weak);
-      expect(AuthViewModel.evaluatePassword('Rahasia123!'), PasswordStrength.good);
+      expect(
+          AuthViewModel.evaluatePassword('Rahasia123!'), PasswordStrength.good);
       expect(
         AuthViewModel.evaluatePassword('Rahasia123!xyz'),
         PasswordStrength.strong,
@@ -673,7 +691,8 @@ void main() {
   });
 
   group('DashboardViewModel', () {
-    TransactionModel tx(int id, double amount, int categoryId, String category) {
+    TransactionModel tx(
+        int id, double amount, int categoryId, String category) {
       final DateTime now = DateTime.now();
       return TransactionModel(
         id: id,
@@ -689,7 +708,8 @@ void main() {
       );
     }
 
-    test('memuat total, rekap kategori, analitik, dan riwayat bulan ini', () async {
+    test('memuat total, rekap kategori, analitik, dan riwayat bulan ini',
+        () async {
       final FakeTransactionRepository repo = FakeTransactionRepository()
         ..stored.addAll(<TransactionModel>[
           tx(1, 10000, 1, 'Konsumsi'),
@@ -708,7 +728,8 @@ void main() {
       expect(dash.monthlyTotal, 40000);
       expect(dash.transactionCount, 2);
       expect(dash.topCategory?.categoryName, 'Belanja');
-      expect(dash.percentageOf(dash.categorySummaries.first), closeTo(0.75, 1e-9));
+      expect(
+          dash.percentageOf(dash.categorySummaries.first), closeTo(0.75, 1e-9));
       expect(dash.analytics.transactionCount, 2);
       expect(dash.analytics.dailyTotals, isNotEmpty);
       expect(dash.analytics.biggestTransaction?.totalAmount, 30000);
@@ -886,7 +907,8 @@ void main() {
   });
 
   group('ScanViewModel', () {
-    test('alur sukses: barang terbaca dan dikelompokkan per kategori', () async {
+    test('alur sukses: barang terbaca dan dikelompokkan per kategori',
+        () async {
       final ScanViewModel scan = await readyScan(
         sampleReceipt,
         FakeTransactionRepository(),
@@ -927,7 +949,8 @@ void main() {
       expect(repo.stored.first.categoryId, 8);
     });
 
-    test('struk Surya Elektronik: semua barang tercatat sebagai Elektronik', () async {
+    test('struk Surya Elektronik: semua barang tercatat sebagai Elektronik',
+        () async {
       const String receipt = 'sURYA ELEKTRONIK\n'
           'Jl. Veteran Utara No.248B\n'
           'Telp. 0411 3628529\n'
@@ -961,7 +984,8 @@ void main() {
       expect(repo.stored.first.categoryId, 6); // Elektronik
     });
 
-    test('foto pudar: foto diperjelas, dibaca ulang, hasil terbaik dipakai', () async {
+    test('foto pudar: foto diperjelas, dibaca ulang, hasil terbaik dipakai',
+        () async {
       // Foto asli hanya terbaca sebagian (dua barang dan total hilang).
       const String fadedText = 'INDOMARET\n'
           '01/10/2026\n'
@@ -972,7 +996,8 @@ void main() {
           FakeImageEnhancementService.enhancedPath: ocrOf(sampleReceipt),
         },
       );
-      final FakeImageEnhancementService enhancer = FakeImageEnhancementService();
+      final FakeImageEnhancementService enhancer =
+          FakeImageEnhancementService();
       final ScanViewModel scan = await buildScan(
         ocr: ocr,
         txRepo: FakeTransactionRepository(),
@@ -996,7 +1021,8 @@ void main() {
 
     test('foto jelas dan lengkap tidak dibaca dua kali', () async {
       final FakeOcrService ocr = FakeOcrService(result: ocrOf(sampleReceipt));
-      final FakeImageEnhancementService enhancer = FakeImageEnhancementService();
+      final FakeImageEnhancementService enhancer =
+          FakeImageEnhancementService();
       final ScanViewModel scan = await buildScan(
         ocr: ocr,
         txRepo: FakeTransactionRepository(),
@@ -1015,7 +1041,8 @@ void main() {
       expect(scan.draft?.qualityNotes, isEmpty);
     });
 
-    test('foto asli tidak terbaca tetapi foto yang diperjelas terbaca', () async {
+    test('foto asli tidak terbaca tetapi foto yang diperjelas terbaca',
+        () async {
       final FakeOcrService ocr = FakeOcrService(
         result: ocrOf('..'),
         resultsByPath: <String, OcrResult>{
@@ -1038,8 +1065,10 @@ void main() {
       expect(scan.draft?.usedEnhancedImage, isTrue);
     });
 
-    test('format tak dapat diperjelas: hasil foto asli tetap dipakai', () async {
-      final FakeOcrService ocr = FakeOcrService(result: ocrOf('TOKO\nRoti 12.000'));
+    test('format tak dapat diperjelas: hasil foto asli tetap dipakai',
+        () async {
+      final FakeOcrService ocr =
+          FakeOcrService(result: ocrOf('TOKO\nRoti 12.000'));
       final ScanViewModel scan = await buildScan(
         ocr: ocr,
         txRepo: FakeTransactionRepository(),
@@ -1056,7 +1085,8 @@ void main() {
       expect(scan.draft?.usedEnhancedImage, isFalse);
     });
 
-    test('kategori "Lainnya" selalu berada di urutan terakhir pilihan', () async {
+    test('kategori "Lainnya" selalu berada di urutan terakhir pilihan',
+        () async {
       final ScanViewModel scan = await readyScan(
         sampleReceipt,
         FakeTransactionRepository(),
@@ -1071,7 +1101,8 @@ void main() {
         txRepo: FakeTransactionRepository(),
       );
 
-      await scan.processImage(imagePath: '/tmp/buram.jpg', source: ScanSource.camera);
+      await scan.processImage(
+          imagePath: '/tmp/buram.jpg', source: ScanSource.camera);
 
       expect(scan.status, ScanStatus.error);
       expect(scan.errorMessage, 'Gambar Tidak Jelas, Silakan Ulangi');
@@ -1083,7 +1114,8 @@ void main() {
         ocr: FakeOcrService(error: const OcrException('Gagal membaca gambar')),
         txRepo: FakeTransactionRepository(),
       );
-      await ocrFail.processImage(imagePath: '/tmp/x.jpg', source: ScanSource.camera);
+      await ocrFail.processImage(
+          imagePath: '/tmp/x.jpg', source: ScanSource.camera);
       expect(ocrFail.errorMessage, 'Gagal membaca gambar');
 
       final ScanViewModel formatFail = await buildScan(
@@ -1093,12 +1125,14 @@ void main() {
           error: const ImageFormatException('Format file .pdf tidak didukung.'),
         ),
       );
-      await formatFail.processImage(imagePath: '/tmp/x.pdf', source: ScanSource.file);
+      await formatFail.processImage(
+          imagePath: '/tmp/x.pdf', source: ScanSource.file);
       expect(formatFail.status, ScanStatus.error);
       expect(formatFail.errorMessage, 'Format file .pdf tidak didukung.');
     });
 
-    test('pickAndProcess: file dipilih, dibatalkan, atau izin ditolak', () async {
+    test('pickAndProcess: file dipilih, dibatalkan, atau izin ditolak',
+        () async {
       final ScanViewModel picked = await buildScan(
         ocr: FakeOcrService(result: ocrOf(sampleReceipt)),
         txRepo: FakeTransactionRepository(),
@@ -1127,7 +1161,8 @@ void main() {
       expect(denied.errorMessage, 'Tidak dapat mengakses kamera.');
     });
 
-    test('simpan tanpa sunting: is_manual_edit false dan callback terpanggil', () async {
+    test('simpan tanpa sunting: is_manual_edit false dan callback terpanggil',
+        () async {
       final FakeTransactionRepository repo = FakeTransactionRepository();
       int savedCount = 0;
       final ScanViewModel scan = await readyScan(
@@ -1158,7 +1193,8 @@ void main() {
       expect(repo.lastOcr?.ocrSource, 'file');
     });
 
-    test('mengubah nama, harga, dan kategori barang menandai sunting manual', () async {
+    test('mengubah nama, harga, dan kategori barang menandai sunting manual',
+        () async {
       final FakeTransactionRepository repo = FakeTransactionRepository();
       final ScanViewModel scan = await readyScan(sampleReceipt, repo);
       final DraftItem first = scan.draft!.items.first;
@@ -1195,7 +1231,8 @@ void main() {
       );
       expect(scan.draft?.items.length, 2);
 
-      scan.addItem(name: 'Pertalite', quantity: 1, unitPrice: 30000, categoryId: 2);
+      scan.addItem(
+          name: 'Pertalite', quantity: 1, unitPrice: 30000, categoryId: 2);
       expect(scan.draft?.items.length, 3);
       expect(scan.groupedItems.length, 2);
 

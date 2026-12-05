@@ -2,6 +2,7 @@ import '../core/constants/db_constants.dart';
 import 'indonesian_places.dart';
 import 'ocr_text_corrector.dart';
 import 'store_address_extractor.dart';
+import 'item_name_normalizer.dart';
 
 export 'ocr_text_corrector.dart' show TextCorrection;
 export 'store_address_extractor.dart' show StoreAddress;
@@ -401,6 +402,12 @@ class ParsingService {
     caseSensitive: false,
   );
 
+  /// Satuan ukuran kemasan yang menempel pada nama barang.
+  static final RegExp _sizeUnit = RegExp(
+    r'^(?:ml|l|ltr|liter|gr|gram|g|kg|mg|cc|oz|sachet|sct|pcs|tablet|tab|kapsul|lembar|lbr|sheet|ply|meter|cm|mm|watt|w|mah|inch)\.?$',
+    caseSensitive: false,
+  );
+
   static final RegExp _longDigits = RegExp(r'\d{6,}');
   static final RegExp _phoneLike = RegExp(r'\d{2,4}[\s\-]\d{5,}');
 
@@ -582,8 +589,8 @@ class ParsingService {
     return <ParsedItem>[
       for (final ParsedItem item in items)
         () {
-          final String fixed =
-              corrector.correctItemName(item.name, sink: corrections);
+          final String fixed = const ItemNameNormalizer().normalize(
+              corrector.correctItemName(item.name, sink: corrections));
           return fixed == item.name
               ? item
               : ParsedItem(
@@ -1567,7 +1574,11 @@ class ParsingService {
           _smallInt.hasMatch(w) &&
           k > 0 &&
           _levelWord.hasMatch(words[k - 1]);
-      if (!_numericWord.hasMatch(w) || partOfName) {
+      // Angka ukuran yang diikuti satuan ("600 ml", "10 sachet", "1/2 kg").
+      final bool sizeOfItem = _numericWord.hasMatch(w) &&
+          k + 1 < words.length &&
+          _sizeUnit.hasMatch(words[k + 1]);
+      if (!_numericWord.hasMatch(w) || partOfName || sizeOfItem) {
         kept.add(OcrTextCorrector.normalizeCase(w));
       }
     }

@@ -140,6 +140,17 @@ class _NotificationSettingsScreenState
                         ? (bool v) => _apply(s.copyWith(budgetAlerts: v))
                         : null,
                   ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Pengingat pengeluaran'),
+                    subtitle: const Text(
+                        'Saat belanja minggu ini atau satu kategori melonjak '
+                        'dari kebiasaan, atau bulan ini lebih boros.'),
+                    value: s.spendingAlerts && s.notificationsEnabled,
+                    onChanged: s.notificationsEnabled
+                        ? (bool v) => _apply(s.copyWith(spendingAlerts: v))
+                        : null,
+                  ),
                 ],
               ),
             ),

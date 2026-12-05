@@ -561,6 +561,14 @@ class StoreAddressExtractor {
     if (_companyLine.hasMatch(prev.text) || !_looksLikePlaceName(prev.text)) {
       return null;
     }
+    // Baris keterangan struk ("SIMULASI - BUKAN BUKTI PEMBELIAN", "COPY",
+    // "CONTOH STRUK") bukan nama cabang.
+    if (RegExp(
+            r'\b(?:simulasi|contoh|bukti|fiktif|pengujian|copy|salinan|duplikat|reprint|cetak ulang|struk)\b',
+            caseSensitive: false)
+        .hasMatch(prev.text)) {
+      return null;
+    }
     // Baris pertama yang berhuruf adalah nama toko, bukan cabang.
     final int merchantPos = lines.indexWhere(
         (_Line l) => !l.noise && RegExp(r'[A-Za-z]{3}').hasMatch(l.text));
@@ -611,6 +619,35 @@ class StoreAddressExtractor {
   StoreAddress _parseComponents(List<_Line> block) {
     String text = block.map((_Line l) => _normalize(l.text)).join(', ');
     text = text.replaceAll(RegExp(r'\s*,\s*(?:,\s*)+'), ', ');
+    // "Kabupaten" di akhir baris, nama kotanya di baris berikutnya.
+    text = text.replaceAllMapped(
+        RegExp(r'\b(Kabupaten|Kota|Kecamatan|Kelurahan|Desa|Dusun)\s*,\s*'),
+        (Match m) => '${m.group(1)} ');
+    // Alamat berbahasa Inggris dari Google Maps.
+    text = text.replaceAllMapped(
+        RegExp(r'\b([A-Za-z][A-Za-z ]*?)\s+Regency\b', caseSensitive: false),
+        (Match m) => 'Kabupaten ${m.group(1)!.trim()}');
+    text = text.replaceAllMapped(
+        RegExp(r'\b([A-Za-z][A-Za-z ]*?)\s+City\b', caseSensitive: false),
+        (Match m) => 'Kota ${m.group(1)!.trim()}');
+    const Map<String, String> englishProvinces = <String, String>{
+      'east java': 'Jawa Timur',
+      'west java': 'Jawa Barat',
+      'central java': 'Jawa Tengah',
+      'special region of yogyakarta': 'DI Yogyakarta',
+      'north sumatra': 'Sumatera Utara',
+      'west sumatra': 'Sumatera Barat',
+      'south sumatra': 'Sumatera Selatan',
+      'south sulawesi': 'Sulawesi Selatan',
+      'north sulawesi': 'Sulawesi Utara',
+      'east kalimantan': 'Kalimantan Timur',
+      'west kalimantan': 'Kalimantan Barat',
+      'south kalimantan': 'Kalimantan Selatan',
+    };
+    englishProvinces.forEach((String en, String id) {
+      text = text.replaceAll(
+          RegExp('\\b${RegExp.escape(en)}\\b', caseSensitive: false), id);
+    });
 
     String? take(RegExp pattern, {int group = 1}) {
       final RegExpMatch? m = pattern.firstMatch(text);
@@ -643,8 +680,17 @@ class StoreAddressExtractor {
       text = text.replaceRange(rt.start, rt.end, ', ');
     }
 
-    final String? district =
+    String? trailingCity;
+    String? district =
         take(RegExp('\\bKecamatan\\s+([A-Za-z][A-Za-z .\'-]*?)$stop'));
+    if (district != null) {
+      // "Kec. Cilandak Jakarta Selatan": kota menempel di belakang kecamatan.
+      final ({String rest, String? city}) split = _splitTrailingCity(district);
+      if (split.city != null && split.rest.isNotEmpty) {
+        district = split.rest;
+        trailingCity = split.city;
+      }
+    }
     final String? cityRaw = () {
       final RegExpMatch? m =
           RegExp('\\b(Kabupaten|Kota)\\s+([A-Za-z][A-Za-z .\'-]*?)$stop')
@@ -673,7 +719,19 @@ class StoreAddressExtractor {
         houseNo = no.group(1)?.replaceAll(' ', '');
         body = body.replaceRange(no.start, no.end, ' ');
       }
-      body = _clean(body);
+      body = _clean(body).replaceAllMapped(RegExp(r'([A-Za-z]{3,})(\d+)\b'),
+          (Match m) => '${m.group(1)} ${m.group(2)}');
+
+      // Kota di ujung baris jalan tanpa koma: "Jalan Sutomo 15 Surabaya".
+      final ({String rest, String? city}) tail = _splitTrailingCity(body);
+      if (tail.city != null &&
+          tail.rest.isNotEmpty &&
+          !RegExp(r'^(?:raya|besar|utama|baru|lama|protokol|lingkar)$',
+                  caseSensitive: false)
+              .hasMatch(tail.rest)) {
+        body = tail.rest;
+        trailingCity ??= tail.city;
+      }
       if (RegExp(r'[A-Za-z]{2}').hasMatch(body)) street = 'Jalan $body';
       text = text.replaceRange(st.start, st.end, ', ');
     } else {
@@ -697,8 +755,30 @@ class StoreAddressExtractor {
       }
     }
 
+    if (street != null && houseNo == null) {
+      final RegExpMatch? no =
+          RegExp(r'(?:^|,)\s*No\b\.?\s*0*([0-9]+[A-Za-z]?)\s*(?=,|$)')
+              .firstMatch(text);
+      if (no != null) {
+        houseNo = no.group(1);
+        text = text.replaceRange(no.start, no.end, ', ');
+      }
+    }
+
     // Sisa potongan tanpa kata kunci: kota/provinsi dikenal, atau kelurahan.
-    String? city = cityRaw;
+    // Nama kota yang tertulis persis lebih dipercaya daripada tebakan dari
+    // nama desa yang mirip ("Ketawang" bukan "Karawang").
+    String? city = cityRaw ?? trailingCity;
+    if (city == null) {
+      for (final String part in text.split(',')) {
+        final String? exact =
+            _matchKnown(_clean(part), IndonesianPlaces.cities, fuzzy: false);
+        if (exact != null) {
+          city = exact;
+          break;
+        }
+      }
+    }
     String? leftoverVillage;
     for (final String part in text.split(',')) {
       final String seg = _clean(part);
@@ -708,7 +788,9 @@ class StoreAddressExtractor {
         province = prov;
         continue;
       }
-      final String? known = _matchKnown(seg, IndonesianPlaces.cities);
+      final String? known = city == null
+          ? _matchKnown(seg, IndonesianPlaces.cities)
+          : _matchKnown(seg, IndonesianPlaces.cities, fuzzy: false);
       if (known != null && city == null) {
         city = known;
         continue;
@@ -733,6 +815,25 @@ class StoreAddressExtractor {
       province: province == null ? null : _titleCase(province),
       postalCode: postal,
     );
+  }
+
+  /// Memisahkan nama kota di ujung teks ("Cilandak Jakarta Selatan" ->
+  /// "Cilandak" + "Jakarta Selatan"). Hanya kota yang tertulis persis, dan
+  /// hanya bila masih ada teks lain di depannya.
+  ({String rest, String? city}) _splitTrailingCity(String text) {
+    final List<String> names = List<String>.of(IndonesianPlaces.cities)
+      ..sort((String a, String b) => b.length.compareTo(a.length));
+    final String lower = text.toLowerCase();
+    for (final String name in names) {
+      final String n = name.toLowerCase();
+      if (!lower.endsWith(n)) continue;
+      final int cut = lower.length - n.length;
+      if (cut <= 0 || lower[cut - 1] != ' ') continue;
+      final String rest = text.substring(0, cut).trim();
+      if (rest.isEmpty) continue;
+      return (rest: rest, city: name);
+    }
+    return (rest: text, city: null);
   }
 
   /// Memperbaiki salah baca OCR pada kata kunci dan memperluas singkatan.
@@ -790,7 +891,12 @@ class StoreAddressExtractor {
   /// Nama dari [names] yang cocok dengan [text]. Bila [whole] true, seluruh
   /// teks dibandingkan secara fuzzy; bila false, nama harus muncul utuh
   /// sebagai kata di dalam teks (atau teks itu sendiri mirip nama).
-  String? _matchKnown(String text, List<String> names, {bool whole = false}) {
+  String? _matchKnown(
+    String text,
+    List<String> names, {
+    bool whole = false,
+    bool fuzzy = true,
+  }) {
     final String t = _key(text);
     if (t.isEmpty) return null;
     String? best;
@@ -802,6 +908,7 @@ class StoreAddressExtractor {
       }
     }
     if (best != null) return best;
+    if (!fuzzy) return null;
     if (t.length < 5 || t.length > 24) return null;
     int bestDist = 99;
     for (final String name in names) {

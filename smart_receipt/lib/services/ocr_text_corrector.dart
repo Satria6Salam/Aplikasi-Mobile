@@ -132,6 +132,12 @@ class OcrTextCorrector {
     'maximum',
     'berlaku',
     'barang',
+    'pembelian',
+    'bukti',
+    'simulasi',
+    'contoh',
+    'fiktif',
+    'pengujian',
     'produk',
     'pelanggan',
     'terimakasih',
@@ -455,7 +461,12 @@ class OcrTextCorrector {
       // dan untuk kata yang cukup panjang agar tidak ambigu.
       final bool distinctiveKeyword =
           e.kind == _WordKind.keyword && e.word.length >= 7;
+      // Melengkapi huruf hilang pada kata kunci pendek ("Baran" -> "Barang")
+      // justru merusak nama tempat; hanya kata kunci panjang yang dilengkapi.
+      final bool completable =
+          e.kind != _WordKind.keyword || e.word.length >= 7;
       if ((lenient || distinctiveKeyword) &&
+          completable &&
           e.word.length >= 6 &&
           _missingOneLetter(lower, e.word)) {
         cost = 0.5;

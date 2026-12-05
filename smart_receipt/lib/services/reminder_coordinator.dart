@@ -5,6 +5,7 @@ import 'income_service.dart';
 import 'notification_service.dart';
 import 'recurring_service.dart';
 import 'reminder_settings.dart';
+import 'spending_alert_service.dart';
 
 /// Menyusun ulang jadwal notifikasi sesuai pengaturan, dan menjalankan
 /// pekerjaan harian saat aplikasi dibuka (transaksi berulang, cek anggaran).
@@ -15,7 +16,9 @@ class ReminderCoordinator {
     required RecurringService recurring,
     required BudgetService budgets,
     IncomeService? incomes,
+    SpendingAlertService? spendingAlerts,
   })  : _incomes = incomes,
+        _spendingAlerts = spendingAlerts,
         _notifications = notifications,
         _transactions = transactions,
         _recurring = recurring,
@@ -26,6 +29,7 @@ class ReminderCoordinator {
   final RecurringService _recurring;
   final BudgetService _budgets;
   final IncomeService? _incomes;
+  final SpendingAlertService? _spendingAlerts;
 
   /// Dipanggil saat aplikasi dibuka dalam keadaan sudah login.
   Future<void> onAppOpened(int userId) async {
@@ -37,6 +41,9 @@ class ReminderCoordinator {
       await _incomes?.generateDue(userId);
     } catch (_) {}
     await _budgets.checkAndNotify(userId);
+    try {
+      await _spendingAlerts?.checkAndNotify(userId);
+    } catch (_) {}
     await apply(await ReminderSettings.load(), userId);
   }
 

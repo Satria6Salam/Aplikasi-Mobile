@@ -18,6 +18,9 @@ class NotificationService {
   /// ID peringatan anggaran = [budgetAlertBaseId] + offset (lihat BudgetService).
   static const int budgetAlertBaseId = 1000;
 
+  /// ID pengingat pengeluaran = [spendingAlertBaseId] + urutan (0..1).
+  static const int spendingAlertBaseId = 900;
+
   static const String _channelId = 'smartreceipt_main';
   static const String _channelName = 'SmartReceipt';
   static const String _channelDescription =

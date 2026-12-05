@@ -22,6 +22,7 @@ import '../widgets/message_banner.dart';
 import '../widgets/raw_text_section.dart';
 import '../widgets/receipt_image_card.dart';
 import '../widgets/store_location_card.dart';
+import '../widgets/scan_check_card.dart';
 
 /// Form Pratinjau & Validasi (UC-04): pengguna memeriksa dan menyunting hasil
 /// OCR + AI (merchant, tanggal, total, serta nama, harga, dan kategori tiap barang)
@@ -172,6 +173,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
     final bool ok = await scan.saveTransaction();
     if (!mounted || !ok) return;
 
+    if (scan.inBatch) {
+      await _continueBatch(scan, justSaved: true);
+      return;
+    }
+
     final List<String> planned = scan.lastPlanMatches;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -190,6 +196,54 @@ class _PreviewScreenState extends State<PreviewScreen> {
       ),
     );
     context.go(AppRoutes.dashboard);
+  }
+
+  /// Scan beruntun: buka struk berikutnya; bila habis, tampilkan ringkasan.
+  Future<void> _continueBatch(ScanViewModel scan,
+      {bool justSaved = false}) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final GoRouter router = GoRouter.of(context);
+    final int total = scan.batchTotal;
+    while (scan.batchRemaining > 0) {
+      await scan.processNextInBatch();
+      if (!mounted) return;
+      if (scan.status == ScanStatus.ready) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(justSaved
+                ? 'Tersimpan. Struk ${scan.batchPosition} dari $total siap ditinjau.'
+                : 'Struk ${scan.batchPosition} dari $total siap ditinjau.'),
+          ));
+        router.pushReplacement(AppRoutes.preview);
+        return;
+      }
+      // Struk tidak terbaca: lanjut ke struk berikutnya.
+      messenger.showSnackBar(SnackBar(
+        content:
+            Text(scan.errorMessage ?? 'Satu struk tidak terbaca, dilewati.'),
+      ));
+    }
+    final int saved = scan.batchSaved;
+    scan.cancel();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Selesai: $saved dari $total struk tersimpan.'),
+      ));
+    router.go(AppRoutes.dashboard);
+  }
+
+  Future<void> _skip() async {
+    final ScanViewModel scan = context.read<ScanViewModel>();
+    if (scan.isBusy) return;
+    await scan.skipInBatch();
+    if (!mounted) return;
+    if (scan.status == ScanStatus.ready) {
+      context.pushReplacement(AppRoutes.preview);
+    } else {
+      await _continueBatch(scan);
+    }
   }
 
   Future<void> _cancel() async {
@@ -320,6 +374,51 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     const SizedBox(height: AppSpacing.md),
                     MessageBanner(message: saveError),
                   ],
+                  if (scan.inBatch) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    MessageBanner(
+                      message:
+                          'Struk ${scan.batchPosition} dari ${scan.batchTotal}. '
+                          'Setelah disimpan, struk berikutnya langsung dibuka.',
+                      type: BannerType.success,
+                      actionLabel: 'Lewati struk ini',
+                      onAction: _skip,
+                    ),
+                  ],
+                  if (draft.memoryApplied > 0) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    MessageBanner(
+                      message:
+                          '${draft.memoryApplied} koreksi dari scan sebelumnya '
+                          'diterapkan otomatis (nama toko, nama barang, atau kategori).',
+                      type: BannerType.success,
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 40),
+                    child: ScanCheckCard(
+                      checks: <ScanCheck>[
+                        ScanCheck('Toko', draft.merchantName.trim().isNotEmpty),
+                        ScanCheck('Tanggal', draft.transactionDate != null),
+                        ScanCheck('Total', (draft.totalAmount ?? 0) > 0),
+                        ScanCheck(
+                          'Barang',
+                          draft.items.isNotEmpty,
+                          detail: draft.items.isEmpty
+                              ? 'kosong'
+                              : '${draft.items.length}',
+                        ),
+                        ScanCheck(
+                          'Cocok',
+                          draft.items.isNotEmpty && !scan.hasTotalMismatch,
+                          detail: scan.hasTotalMismatch ? 'selisih' : null,
+                        ),
+                        ScanCheck(
+                            'Alamat', draft.storeAddress.trim().isNotEmpty),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   FadeSlideIn(
                     delay: const Duration(milliseconds: 80),

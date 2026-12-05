@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/database/app_database.dart';
 import '../services/export_service.dart';
+import '../services/monthly_report.dart';
 import 'auth_viewmodel.dart';
 import 'safe_change_notifier.dart';
 
@@ -12,14 +13,19 @@ class DataToolsViewModel extends ChangeNotifier with SafeChangeNotifier {
   DataToolsViewModel({
     required AuthViewModel authViewModel,
     required ExportService exportService,
+    MonthlyReportService? reportService,
     AppDatabase? database,
   })  : _auth = authViewModel,
+        _reports = reportService,
         _export = exportService,
         _database = database ?? AppDatabase.instance;
 
   final AuthViewModel _auth;
   final ExportService _export;
   final AppDatabase _database;
+  final MonthlyReportService? _reports;
+
+  bool get canExportPdf => _reports != null;
 
   bool _isBusy = false;
   String? _errorMessage;
@@ -36,6 +42,23 @@ class DataToolsViewModel extends ChangeNotifier with SafeChangeNotifier {
       final File file = await _export.exportMonthCsv(userId, month);
       await _export.share(file, subject: 'Laporan SmartReceipt');
     }, errorText: 'Gagal membuat laporan.');
+  }
+
+  /// Membuat laporan PDF bulanan yang rapi lalu membagikannya.
+  Future<void> exportMonthPdf(DateTime month) async {
+    final int? userId = _auth.currentUser?.id;
+    final MonthlyReportService? reports = _reports;
+    if (userId == null || reports == null || _isBusy) return;
+    await _guard(() async {
+      final MonthlyReportData data = await reports.load(
+        userId,
+        month,
+        userName: _auth.currentUser?.name ?? '',
+      );
+      final List<int> bytes = await const MonthlyReportPdf().build(data);
+      final File file = await _export.savePdf(bytes, month);
+      await _export.share(file, subject: 'Laporan Keuangan SmartReceipt');
+    }, errorText: 'Gagal membuat laporan PDF.');
   }
 
   Future<void> createBackup() async {

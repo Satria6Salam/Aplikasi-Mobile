@@ -28,6 +28,7 @@ class AppIcons {
   static IconData get logOut => LucideIcons.logOut;
   static IconData get camera => LucideIcons.camera;
   static IconData get image => LucideIcons.image;
+  static IconData get layers => LucideIcons.images;
   static IconData get receipt => LucideIcons.receipt;
   static IconData get scanLine => LucideIcons.scanLine;
   static IconData get wallet => LucideIcons.wallet;
@@ -40,6 +41,7 @@ class AppIcons {
   static IconData get chevronRight => LucideIcons.chevronRight;
   static IconData get plus => LucideIcons.plus;
   static IconData get check => LucideIcons.check;
+  static IconData get alertTriangle => LucideIcons.triangleAlert;
   static IconData get info => LucideIcons.info;
   static IconData get pencil => LucideIcons.pencil;
   static IconData get refresh => LucideIcons.refreshCw;

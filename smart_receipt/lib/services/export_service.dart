@@ -71,6 +71,15 @@ class ExportService {
     return file;
   }
 
+  /// Menyimpan PDF laporan bulanan ke folder sementara.
+  Future<File> savePdf(List<int> bytes, DateTime month) async {
+    final String key = MonthUtils.key(month);
+    final File file =
+        File(p.join(await _tempDir(), 'laporan_smartreceipt_$key.pdf'));
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
+  }
+
   /// Menyalin basis data ke folder sementara untuk dibagikan.
   Future<File> createBackup() async {
     final DateTime now = DateTime.now();

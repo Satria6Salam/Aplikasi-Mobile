@@ -30,6 +30,7 @@ import '../services/shopping_plan_service.dart';
 import '../services/store_location_service.dart';
 import 'auth_viewmodel.dart';
 import 'safe_change_notifier.dart';
+import '../services/correction_memory.dart';
 
 export '../services/duplicate_detector.dart' show DuplicateMatch;
 export '../services/image_picker_service.dart' show ScanSource;
@@ -60,9 +61,14 @@ class DraftItem {
     this.aiCategoryId,
     this.aiConfidence,
     this.isConfident = true,
+    this.ocrName,
   });
 
   final int localId;
+
+  /// Nama barang persis hasil pembacaan struk (null untuk barang tambahan
+  /// manual). Dipakai untuk mengingat koreksi pengguna.
+  final String? ocrName;
   String name;
   double quantity;
   double unitPrice;
@@ -117,6 +123,7 @@ class ScanDraft {
     this.qualityNotes = const <String>[],
     this.usedEnhancedImage = false,
     this.extractedAddress = StoreAddress.empty,
+    this.memoryApplied = 0,
     String? storeAddress,
     String? storeBranch,
   })  : storeAddress = storeAddress ?? extractedAddress.fullAddress,
@@ -138,6 +145,9 @@ class ScanDraft {
 
   /// Kekurangan foto yang terdeteksi (mis. "tulisan pudar"); kosong bila baik.
   final List<String> qualityNotes;
+
+  /// Banyaknya koreksi dari scan sebelumnya yang diterapkan otomatis.
+  final int memoryApplied;
 
   /// True bila hasil dibaca dari foto yang sudah diperjelas otomatis.
   final bool usedEnhancedImage;
@@ -185,8 +195,10 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
     ShoppingPlanService? shoppingPlanService,
     StoreLocationService? storeLocationService,
     QrisPendingRepository? qrisPendingRepository,
+    CorrectionMemory? correctionMemory,
     this.onTransactionSaved,
   })  : _auth = authViewModel,
+        _memory = correctionMemory,
         _qrisPending = qrisPendingRepository,
         _locationService = storeLocationService,
         _duplicateDetector = DuplicateDetector(transactionRepository),
@@ -205,6 +217,81 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
     _auth.addListener(_onAuthChanged);
     if (_activeUserId != null) unawaited(_refreshModel());
   }
+
+  final CorrectionMemory? _memory;
+
+  // ------------------------------------------------------ scan beruntun
+
+  /// Antrean gambar yang belum diproses pada scan banyak struk sekaligus.
+  final List<String> _batchQueue = <String>[];
+  ScanSource _batchSource = ScanSource.gallery;
+  int _batchTotal = 0;
+  int _batchSaved = 0;
+
+  /// True selama scan beruntun berjalan.
+  bool get inBatch => _batchTotal > 1;
+
+  /// Nomor struk yang sedang ditampilkan (mulai 1).
+  int get batchPosition => _batchTotal - _batchQueue.length;
+  int get batchTotal => _batchTotal;
+  int get batchRemaining => _batchQueue.length;
+  int get batchSaved => _batchSaved;
+
+  /// Memilih beberapa foto struk dari galeri, lalu memprosesnya satu per
+  /// satu: setiap struk ditinjau dan disimpan, lalu struk berikutnya dibuka.
+  Future<void> pickBatchAndProcess() async {
+    if (isBusy) return;
+    try {
+      final List<String> paths = await _pickerService.pickMany();
+      if (paths.isEmpty) return;
+      await startBatch(paths, source: ScanSource.gallery);
+    } on ImagePickException catch (e) {
+      _setError(e.message);
+    } catch (_) {
+      _setError('Gagal mengambil gambar. Silakan coba lagi.');
+    }
+  }
+
+  /// Memulai scan beruntun untuk [paths] (maksimal [maxBatch] struk).
+  Future<void> startBatch(
+    List<String> paths, {
+    ScanSource source = ScanSource.gallery,
+  }) async {
+    final List<String> list = paths.take(maxBatch).toList();
+    if (list.isEmpty) return;
+    _batchQueue
+      ..clear()
+      ..addAll(list.skip(1));
+    _batchSource = source;
+    _batchTotal = list.length;
+    _batchSaved = 0;
+    await processImage(imagePath: list.first, source: source);
+  }
+
+  /// Membuka struk berikutnya dalam antrean. False bila antrean habis.
+  Future<bool> processNextInBatch() async {
+    if (_batchQueue.isEmpty) {
+      _endBatch();
+      return false;
+    }
+    final String next = _batchQueue.removeAt(0);
+    await processImage(imagePath: next, source: _batchSource);
+    return true;
+  }
+
+  /// Melewati struk yang sedang ditampilkan tanpa menyimpannya.
+  Future<bool> skipInBatch() async {
+    _draft = null;
+    _formErrors.clear();
+    return processNextInBatch();
+  }
+
+  void _endBatch() {
+    _batchQueue.clear();
+    _batchTotal = 0;
+  }
+
+  static const int maxBatch = 10;
 
   static const String fieldMerchant = 'merchant';
   static const String fieldDate = 'date';
@@ -421,6 +508,25 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   // ------------------------------------------------------ ambil & proses
 
+  /// Membaca hasil OCR dengan setiap susunan baris yang tersedia, lalu
+  /// memilih yang paling lengkap dan angkanya cocok (jumlah barang = total).
+  ReceiptReading _bestReading(OcrResult ocr, {bool fromEnhancedImage = false}) {
+    ReceiptReading best = ReceiptReading(
+      rawText: ocr.rawText,
+      parsed: _parsingService.parse(ocr.rawText),
+      fromEnhancedImage: fromEnhancedImage,
+    );
+    for (final String text in ocr.alternatives) {
+      final ReceiptReading other = ReceiptReading(
+        rawText: text,
+        parsed: _parsingService.parse(text),
+        fromEnhancedImage: fromEnhancedImage,
+      );
+      if (_selector.score(other) > _selector.score(best)) best = other;
+    }
+    return best;
+  }
+
   /// Membuka kamera/galeri/file, lalu langsung memproses gambar yang dipilih.
   Future<void> pickAndProcess(ScanSource source) async {
     if (isBusy) return;
@@ -463,10 +569,7 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
       await _setProgress('Membaca teks struk...');
       final OcrResult firstOcr =
           await _ocrService.recognizeFromFile(preparedPath);
-      ReceiptReading reading = ReceiptReading(
-        rawText: firstOcr.rawText,
-        parsed: _parsingService.parse(firstOcr.rawText),
-      );
+      ReceiptReading reading = _bestReading(firstOcr);
       bool readable = firstOcr.isReadable;
       List<String> qualityNotes = const <String>[];
 
@@ -484,11 +587,8 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
             final OcrResult secondOcr =
                 await _ocrService.recognizeFromFile(enhanced.path);
             if (secondOcr.isReadable) {
-              final ReceiptReading second = ReceiptReading(
-                rawText: secondOcr.rawText,
-                parsed: _parsingService.parse(secondOcr.rawText),
-                fromEnhancedImage: true,
-              );
+              final ReceiptReading second =
+                  _bestReading(secondOcr, fromEnhancedImage: true);
               reading = readable ? _selector.choose(reading, second) : second;
               readable = true;
             }
@@ -532,6 +632,7 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
             aiCategoryId: category?.id,
             aiConfidence: out.probability,
             isConfident: out.isConfident,
+            ocrName: parsedItem.name,
           ),
         );
       }
@@ -561,6 +662,12 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
       final double? initialTotal =
           parsedTotal ?? (items.isEmpty ? null : itemsSum);
 
+      // Koreksi pengguna dari scan sebelumnya diterapkan otomatis.
+      String merchantName = parsed.merchantName ?? '';
+      final ({int count, String merchant}) remembered =
+          await _applyMemory(merchantName, items);
+      merchantName = remembered.merchant;
+
       stopwatch.stop();
       _lastProcessingDuration = stopwatch.elapsed;
 
@@ -571,11 +678,12 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
         parsed: parsed,
         classification: receiptLevel,
         aiCategoryId: receiptCategory?.id,
-        merchantName: parsed.merchantName ?? '',
+        merchantName: merchantName,
         transactionDate: parsed.transactionDate,
         totalAmount: initialTotal,
         items: items,
-        initialMerchant: (parsed.merchantName ?? '').trim(),
+        initialMerchant: merchantName.trim(),
+        memoryApplied: remembered.count,
         initialDate: parsed.transactionDate,
         initialTotal: initialTotal,
         initialItemsSignature: _signature(items),
@@ -1096,6 +1204,8 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
       }
       _lastPlanMatches = await _markPlannedItems(userId, saved, items);
       await _finishQrisCompletion();
+      await _rememberCorrections(userId, draft);
+      if (inBatch) _batchSaved++;
       _draft = null;
       _formErrors.clear();
       _status = ScanStatus.saved;
@@ -1344,6 +1454,84 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   // ------------------------------------------------- belajar dari koreksi
 
+  /// Menerapkan koreksi yang pernah dibuat pengguna: nama toko, nama barang,
+  /// dan kategori barang. Mengembalikan jumlah koreksi dan nama toko akhir.
+  Future<({int count, String merchant})> _applyMemory(
+    String merchant,
+    List<DraftItem> items,
+  ) async {
+    final CorrectionMemory? memory = _memory;
+    final int? userId = _auth.currentUser?.id;
+    if (memory == null || userId == null) {
+      return (count: 0, merchant: merchant);
+    }
+    int count = 0;
+    String result = merchant;
+    try {
+      final String? fixedMerchant =
+          await memory.lookupMerchant(userId, merchant);
+      if (fixedMerchant != null && fixedMerchant != merchant) {
+        result = fixedMerchant;
+        count++;
+      }
+      final Map<String, ItemCorrection> fixes = await memory.lookupItems(
+        userId,
+        result,
+        items.map((DraftItem i) => i.ocrName).whereType<String>(),
+      );
+      for (final DraftItem item in items) {
+        final ItemCorrection? fix =
+            item.ocrName == null ? null : fixes[item.ocrName];
+        if (fix == null) continue;
+        bool changed = false;
+        if (fix.name != item.name) {
+          item.name = fix.name;
+          changed = true;
+        }
+        final int? cat = fix.categoryId;
+        if (cat != null &&
+            cat != item.categoryId &&
+            _categories.any((CategoryModel c) => c.id == cat)) {
+          item.categoryId = cat;
+          changed = true;
+        }
+        if (changed) count++;
+      }
+    } catch (_) {
+      // Ingatan yang gagal dibaca tidak boleh menggagalkan scan.
+    }
+    return (count: count, merchant: result);
+  }
+
+  /// Mengingat nama toko, nama barang, dan kategori yang diubah pengguna.
+  Future<void> _rememberCorrections(int userId, ScanDraft draft) async {
+    final CorrectionMemory? memory = _memory;
+    if (memory == null) return;
+    try {
+      final String ocrMerchant = (draft.parsed.merchantName ?? '').trim();
+      final String merchant = draft.merchantName.trim();
+      if (ocrMerchant.isNotEmpty && merchant.isNotEmpty) {
+        await memory.rememberMerchant(userId, ocrMerchant, merchant);
+      }
+      final Map<String, ItemCorrection> fixes = <String, ItemCorrection>{};
+      for (final DraftItem item in draft.items) {
+        final String? ocr = item.ocrName;
+        if (ocr == null || item.name.trim().isEmpty) continue;
+        final bool renamed = item.name.trim() != ocr.trim();
+        final bool recategorized =
+            item.categoryId != null && item.categoryId != item.aiCategoryId;
+        if (!renamed && !recategorized) continue;
+        fixes[ocr] = ItemCorrection(
+          name: item.name.trim(),
+          categoryId: item.categoryId,
+        );
+      }
+      await memory.rememberItems(userId, merchant, fixes);
+    } catch (_) {
+      // Gagal mengingat tidak membatalkan transaksi yang sudah tersimpan.
+    }
+  }
+
   /// Melatih ulang model AI dengan barang yang pernah divalidasi pengguna,
   /// sehingga tebakan kategori makin sesuai kebiasaan pengguna.
   Future<void> _refreshModel() async {
@@ -1367,6 +1555,7 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
   /// Membatalkan proses dan membuang data sementara (tidak ada yang disimpan).
   void cancel() {
     _qris = null;
+    _endBatch();
     reset();
   }
 

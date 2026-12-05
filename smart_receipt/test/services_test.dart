@@ -48,7 +48,7 @@ void main() {
       expect(result.merchantName, 'Indomaret');
       expect(result.transactionDate, DateTime(2026, 11, 13));
       expect(result.totalAmount, 28000);
-      expect(result.itemNames, <String>['AMEL OPT PURPLE 16S']);
+      expect(result.itemNames, <String>['Amel Opt Purple 16s']);
       expect(result.itemsTotal, 28000);
     });
 
@@ -94,11 +94,11 @@ void main() {
       final ParsedReceiptData result = service.parse(raw);
 
       expect(result.items.length, 2);
-      expect(result.items[0].name, 'INDOMIE GORENG');
+      expect(result.items[0].name, 'Indomie Goreng');
       expect(result.items[0].quantity, 3);
       expect(result.items[0].unitPrice, 3500);
       expect(result.items[0].totalPrice, 10500);
-      expect(result.items[1].name, 'AQUA 600ML');
+      expect(result.items[1].name, 'Aqua 600ml');
       expect(result.items[1].totalPrice, 3500);
       expect(result.totalAmount, 14000);
     });
@@ -112,7 +112,7 @@ void main() {
       final ParsedReceiptData result = service.parse(raw);
 
       expect(result.items.length, 1);
-      expect(result.items.first.name, 'TEH BOTOL');
+      expect(result.items.first.name, 'Teh Botol');
       expect(result.items.first.quantity, 2);
       expect(result.items.first.unitPrice, 3500);
     });
@@ -208,7 +208,7 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['ROTI TAWAR SARI ROTI', 'AQUA 600ML', 'INDOMIE GORENG', 'TEH PUCUK HARUM', 'SO KLIN LANTAI', 'ULTRA MILK COKLAT', 'CHITATO SAPI']);
+      expect(result.itemNames, <String>['Roti Tawar Sari Roti', 'Aqua 600ml', 'Indomie Goreng', 'Teh Pucuk Harum', 'SO Klin Lantai', 'Ultra Milk Coklat', 'Chitato Sapi']);
       expect(result.totalAmount, 68500);
     });
 
@@ -231,7 +231,7 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['MIE SEDAAP GORENG', 'GULA PASIR 1KG', 'MINYAK GORENG 2L', 'TELUR AYAM', 'SABUN LIFEBUOY', 'KOPI KAPAL API']);
+      expect(result.itemNames, <String>['Mie Sedaap Goreng', 'Gula Pasir 1kg', 'Minyak Goreng 2L', 'Telur Ayam', 'Sabun Lifebuoy', 'Kopi Kapal Api']);
       expect(result.totalAmount, 92100);
     });
 
@@ -252,7 +252,7 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['TEH BOTOL SOSRO', 'NASI GORENG SPESIAL', 'ES JERUK', 'AYAM BAKAR', 'SAMBAL TERASI']);
+      expect(result.itemNames, <String>['Teh Botol Sosro', 'Nasi Goreng Spesial', 'ES Jeruk', 'Ayam Bakar', 'Sambal Terasi']);
       expect(result.totalAmount, 55000);
     });
 
@@ -305,7 +305,7 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['BERAS RAMOS 5KG', 'TELUR AYAM 1KG', 'MINYAK BIMOLI 2L', 'SUSU UHT COKLAT']);
+      expect(result.itemNames, <String>['Beras Ramos 5kg', 'Telur Ayam 1kg', 'Minyak Bimoli 2L', 'Susu UHT Coklat']);
       expect(result.totalAmount, 200200);
     });
 
@@ -412,7 +412,7 @@ void main() {
         'Roti Tawar': 'Konsumsi',
         'INDOMIE GRG SPESIAL': 'Konsumsi',
         'ULTRA MLK COKLAT': 'Konsumsi',
-        'TELUR AYAM 1KG': 'Bahan Makanan',
+        'Telur Ayam 1kg': 'Bahan Makanan',
         'WORTEL LOKAL': 'Bahan Makanan',
         'Paracetamol 500mg': 'Kesehatan',
         'PANADOL BIRU': 'Kesehatan',

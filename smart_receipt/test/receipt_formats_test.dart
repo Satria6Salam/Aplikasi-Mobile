@@ -15,14 +15,14 @@ const Map<String, _Case> _cases = <String, _Case>{
   'minimarket: nama, jumlah, harga, total dalam satu baris': _Case(
     'INDOMARET\n01/10/2026\nAQUA 600ML 1 3.500 3.500\n'
     'ROTI TAWAR 2 12.000 24.000\nTOTAL 27.500',
-    <String, double>{'AQUA 600ML': 3500, 'ROTI TAWAR': 24000},
-    qty: <String, double>{'ROTI TAWAR': 2},
+    <String, double>{'Aqua 600ml': 3500, 'Roti Tawar': 24000},
+    qty: <String, double>{'Roti Tawar': 2},
   ),
   'nama di satu baris, "jumlah x harga" di baris berikutnya': _Case(
     'ALFAMART\n01/10/2026\nINDOMIE GORENG\n3 x 3.000 9.000\n'
     'TEH PUCUK\n2 x 4.000 8.000\nTOTAL 17.000',
-    <String, double>{'INDOMIE GORENG': 9000, 'TEH PUCUK': 8000},
-    qty: <String, double>{'INDOMIE GORENG': 3},
+    <String, double>{'Indomie Goreng': 9000, 'Teh Pucuk': 8000},
+    qty: <String, double>{'Indomie Goreng': 3},
   ),
   'kepala tabel berisi kata "Jumlah" bukan akhir daftar barang': _Case(
     'WARUNG MAKAN SARI\n01/10/2026\nItem Qty Harga Jumlah\n'
@@ -80,17 +80,17 @@ const Map<String, _Case> _cases = <String, _Case>{
   'potongan harga mengurangi barang di atasnya': _Case(
     'HYPERMART\n01/10/2026\nSABUN LIFEBUOY 4.500\nDISC -500\n'
     'SHAMPOO CLEAR 22.000\nTOTAL 26.000',
-    <String, double>{'SABUN LIFEBUOY': 4000, 'SHAMPOO CLEAR': 22000},
+    <String, double>{'Sabun Lifebuoy': 4000, 'Shampoo Clear': 22000},
   ),
   'kode barang di depan nama': _Case(
     'INDOMARET\n01/10/2026\n8992761111 AQUA 600ML 3.500\n'
     '8996001600 TEH BOTOL 5.000\nTOTAL 8.500',
-    <String, double>{'AQUA 600ML': 3500, 'TEH BOTOL': 5000},
+    <String, double>{'Aqua 600ml': 3500, 'Teh Botol': 5000},
   ),
   'huruf O terbaca untuk angka nol': _Case(
     'ALFAMART\n01/10/2026\nKOPI KAPAL API 12.5OO\nGULA AREN 8.OOO\n'
     'TOTAL 20.500',
-    <String, double>{'KOPI KAPAL API': 12500, 'GULA AREN': 8000},
+    <String, double>{'Kopi Kapal Api': 12500, 'Gula Aren': 8000},
   ),
   'jumlah di belakang nama tanpa tanda x': _Case(
     'RESTO BAKSO\n01/10/2026\nBakso Urat 2 40.000\nEs Teh Manis 2 10.000\n'
@@ -117,8 +117,8 @@ const Map<String, _Case> _cases = <String, _Case>{
   'harga satuan dengan tanda x tanpa subtotal': _Case(
     'MINIMARKET\n01/10/2026\nINDOMIE 3 x 3.000\nTEH PUCUK 2 x 4.000\n'
     'TOTAL 17.000',
-    <String, double>{'INDOMIE': 9000, 'TEH PUCUK': 8000},
-    qty: <String, double>{'INDOMIE': 3},
+    <String, double>{'Indomie': 9000, 'Teh Pucuk': 8000},
+    qty: <String, double>{'Indomie': 3},
   ),
   'tanda x tetapi angkanya ternyata subtotal (diluruskan total)': _Case(
     'TOKO BANGUNAN\n01/10/2026\nSemen Gresik 2 x 130.000\nTOTAL 130.000',
@@ -137,8 +137,8 @@ const Map<String, _Case> _cases = <String, _Case>{
   ),
   'jumlah di awal nama dengan harga satuan (diluruskan total)': _Case(
     'KIOS BERKAH\n10/10/2026\n2 TEH BOTOL 7.000\nTOTAL 14.000',
-    <String, double>{'TEH BOTOL': 14000},
-    qty: <String, double>{'TEH BOTOL': 2},
+    <String, double>{'Teh Botol': 14000},
+    qty: <String, double>{'Teh Botol': 2},
   ),
   'huruf S, B, Z terbaca di dalam harga': _Case(
     'MINIMARKET\n01/10/2026\nKopi Sachet 12.S00\nTeh Celup 1B.000\n'

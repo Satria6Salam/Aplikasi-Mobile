@@ -39,6 +39,26 @@ class ImagePickerService {
 
   final ImagePicker _picker;
 
+  /// Memilih beberapa foto struk dari galeri sekaligus. Daftar kosong bila
+  /// pengguna membatalkan.
+  Future<List<String>> pickMany() async {
+    try {
+      final List<XFile> images = await _picker.pickMultiImage(
+        imageQuality: 92,
+        maxWidth: 2400,
+      );
+      return images.map((XFile x) => x.path).toList();
+    } on PlatformException {
+      throw const ImagePickException(
+        'Tidak dapat mengakses galeri. Periksa izin aplikasi.',
+      );
+    } catch (_) {
+      throw const ImagePickException(
+        'Gagal mengambil gambar. Silakan coba lagi.',
+      );
+    }
+  }
+
   /// Mengembalikan path file yang dipilih, atau null bila pengguna membatalkan.
   Future<String?> pick(ScanSource source) async {
     try {

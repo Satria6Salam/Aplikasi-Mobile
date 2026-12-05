@@ -284,7 +284,7 @@ void main() {
       expect(r.totalAmount, 19600);
       expect(r.subtotal, 20600);
       expect(r.items.map((ParsedItem i) => i.name),
-          <String>['TEH BOTOL SOSRO 450ML', 'INDOMIE GORENG']);
+          <String>['Teh Botol Sosro 450ml', 'Indomie Goreng']);
       expect(r.itemsTotal, 19600, reason: 'diskon sudah memotong barangnya');
       expect(const ReceiptSelector().isConsistent(r), isTrue,
           reason: 'barang cocok dengan subtotal setelah diskon');
@@ -347,8 +347,8 @@ void main() {
       );
 
       expect(totals(r), <String, double>{
-        'BERAS RAJALELE 5KG': 65000,
-        'MINYAK GORENG 2L': 64000,
+        'Beras Rajalele 5kg': 65000,
+        'Minyak Goreng 2L': 64000,
       });
       expect(r.totalAmount, 143190);
       expect(r.subtotal, 129000);

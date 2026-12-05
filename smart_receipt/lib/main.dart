@@ -44,6 +44,9 @@ import 'services/ocr_service.dart';
 import 'services/parsing_service.dart';
 import 'services/recurring_service.dart';
 import 'services/reminder_coordinator.dart';
+import 'services/correction_memory.dart';
+import 'services/monthly_report.dart';
+import 'services/spending_alert_service.dart';
 import 'viewmodels/auth_viewmodel.dart';
 import 'viewmodels/budget_viewmodel.dart';
 import 'viewmodels/shopping_plan_viewmodel.dart';
@@ -130,6 +133,10 @@ Future<void> main() async {
     recurring: recurringService,
     budgets: budgetService,
     incomes: incomeService,
+    spendingAlerts: SpendingAlertService(
+      transactions: transactionRepository,
+      notifications: notificationService,
+    ),
   );
   final ExportService exportService = ExportService(
     transactions: transactionRepository,
@@ -180,6 +187,7 @@ Future<void> main() async {
     shoppingPlanService: shoppingPlanService,
     storeLocationService: storeLocationService,
     qrisPendingRepository: qrisPendingRepository,
+    correctionMemory: CorrectionMemory(),
     onTransactionSaved: () {
       dashboardViewModel.loadDashboard();
       unawaited(shoppingPlanViewModel.load());
@@ -237,6 +245,10 @@ Future<void> main() async {
   final DataToolsViewModel dataToolsViewModel = DataToolsViewModel(
     authViewModel: authViewModel,
     exportService: exportService,
+    reportService: MonthlyReportService(
+      transactions: transactionRepository,
+      cashFlow: cashFlowService,
+    ),
   );
 
   if (kDebugMode) {

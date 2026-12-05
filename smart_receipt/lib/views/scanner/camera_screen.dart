@@ -52,6 +52,16 @@ class _CameraScreenState extends State<CameraScreen> {
     }
   }
 
+  Future<void> _pickBatch() async {
+    final ScanViewModel scan = context.read<ScanViewModel>();
+    await scan.pickBatchAndProcess();
+    if (!mounted) return;
+    if (scan.status == ScanStatus.ready) {
+      _toPreview = true;
+      context.pushReplacement(AppRoutes.preview);
+    }
+  }
+
   @override
   void dispose() {
     // Keluar tanpa memindai: struk berikutnya tidak boleh dikira melengkapi QRIS.
@@ -146,6 +156,19 @@ class _CameraScreenState extends State<CameraScreen> {
                         subtitle: 'Pilih foto struk yang sudah tersimpan',
                         enabled: !busy,
                         onTap: () => _pick(ScanSource.gallery),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 200),
+                      child: _SourceCard(
+                        icon: AppIcons.layers,
+                        title: 'Banyak Struk Sekaligus',
+                        subtitle:
+                            'Pilih sampai ${ScanViewModel.maxBatch} foto, '
+                            'tinjau dan simpan satu per satu',
+                        enabled: !busy,
+                        onTap: _pickBatch,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
