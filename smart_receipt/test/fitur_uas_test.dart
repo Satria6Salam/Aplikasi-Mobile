@@ -44,8 +44,7 @@ void main() {
     });
 
     test('batas nol dianggap tidak ada', () {
-      const BudgetRow row =
-          BudgetRow(name: 'Lainnya', spent: 12000, limit: 0);
+      const BudgetRow row = BudgetRow(name: 'Lainnya', spent: 12000, limit: 0);
       expect(row.hasLimit, isFalse);
     });
 

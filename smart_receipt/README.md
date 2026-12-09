@@ -68,6 +68,8 @@ flutter run
 
 Bila belum menyiapkan Flutter atau Android, ikuti langkah rinci di bawah.
 
+Kunci API (TomTom, SerpApi, OCR.space) bersifat opsional; cara memasangnya ada di [Langkah 10](#langkah-10---opsional-pasang-kunci-api).
+
 ## 4. Langkah Menjalankan (Rinci)
 
 ### Langkah 1 - Pasang Git (opsional)
@@ -158,6 +160,48 @@ flutter run -d <id-perangkat>
 
 Saat menjalankan mode debug, tombol berguna di terminal: `r` (hot reload), `R` (hot restart), `q` (keluar).
 
+### Langkah 10 - (Opsional) Pasang kunci API
+Aplikasi sudah berjalan penuh tanpa langkah ini. Kunci hanya mengaktifkan tiga fitur tambahan, dan masing-masing bersifat opsional:
+
+| Kunci | Fungsi | Tanpa kunci |
+|---|---|---|
+| `TOMTOM_API_KEY` | Pencarian toko di sekitar (TomTom Search API) | memakai OpenStreetMap (Overpass) |
+| `SERPAPI_API_KEY` | Pembanding harga barang (SerpApi, Google Shopping) | pembanding harga tidak tampil; tombol pencarian Google biasa tetap ada |
+| `OCR_SPACE_API_KEY` | OCR cloud (OCR.space), dipakai sebelum ML Kit | scan memakai ML Kit di HP saja |
+
+**1. Dapatkan kunci (semuanya gratis, tanpa kartu kredit)**
+- **TomTom:** daftar di <https://developer.tomtom.com>, buat aplikasi baru di dashboard, aktifkan *Search API*, lalu salin kuncinya (paket gratis: 2.500 permintaan per hari).
+- **SerpApi:** daftar di <https://serpapi.com>, lalu salin kunci dari *Manage API Key* (paket gratis: 250 pencarian per bulan).
+- **OCR.space:** isi email di <https://ocr.space/ocrapi/freekey>; kunci dikirim lewat email (periksa folder spam). Pada kolom *How do you plan to use the OCR API?* cukup tulis tujuan penggunaan, lalu centang reCAPTCHA.
+
+**2. Simpan di `keys.json`**
+
+Salin berkas contoh, lalu isi nilainya:
+```powershell
+Copy-Item keys.example.json keys.json
+```
+```json
+{
+  "TOMTOM_API_KEY": "isi_kunci_tomtom",
+  "SERPAPI_API_KEY": "isi_kunci_serpapi",
+  "OCR_SPACE_API_KEY": "isi_kunci_ocrspace"
+}
+```
+Kunci yang tidak dipakai boleh dibiarkan kosong (`""`). `keys.json` sudah masuk `.gitignore`, jadi **tidak ikut ter-commit**. Jangan membagikan isinya.
+
+**3. Jalankan dengan kunci**
+```powershell
+flutter run --dart-define-from-file=keys.json
+```
+Bila memakai tombol **Run**, kunci otomatis terbawa: konfigurasi Android Studio (`.idea/runConfigurations/main_dart.xml`) dan VS Code (`.vscode/launch.json`, pilih *SmartReceipt (dengan kunci API)*) sudah memuat `--dart-define-from-file=keys.json`.
+
+**4. Periksa hasilnya**
+- **TomTom:** menu toko di sekitar menampilkan hasil yang lebih lengkap.
+- **SerpApi:** daftar toko menampilkan tombol pembanding harga di dalam aplikasi.
+- **OCR.space:** bila cloud gagal, alasannya tampil di layar pratinjau dan aplikasi otomatis memakai ML Kit.
+
+> **Penting:** kunci dibaca saat aplikasi **dibangun**, bukan saat dijalankan. Setelah mengubah `keys.json`, hentikan aplikasi lalu jalankan ulang; *hot reload* tidak cukup. Untuk APK, sertakan juga opsinya: `flutter build apk --dart-define-from-file=keys.json`. Kunci yang ikut terbungkus di dalam APK dapat diekstrak orang yang memegang APK, jadi jangan membagikan APK yang dibangun dengan kunci pribadi.
+
 ## 5. Cara Mencoba Aplikasi
 
 Aplikasi **tidak memiliki akun bawaan**. Daftarkan akun baru terlebih dahulu.
@@ -232,6 +276,7 @@ Bila muncul galat terkait *tree shaking* ikon, tambahkan `--no-tree-shake-icons`
 | `The getter 'xxx' isn't defined for the class 'LucideIcons'` | Nama ikon tidak tersedia pada versi paket. Ubah satu baris terkait di `lib/core/theme/app_icons.dart`. |
 | `Target of URI doesn't exist: package:smart_receipt/...` | Nama paket berbeda. Pastikan `name: smart_receipt` di `pubspec.yaml`, folder `test/` berada di folder utama (sejajar `lib/`), lalu `flutter pub get`. |
 | `pub get` gagal | Periksa internet. Bila konflik versi: `flutter pub upgrade --major-versions`. |
+| Kunci API sudah diisi tetapi fitur tidak aktif (pembanding harga tidak tampil, pencarian toko memakai OpenStreetMap) | Aplikasi dijalankan tanpa `--dart-define-from-file=keys.json` (mis. tombol Run bawaan atau `flutter run` polos). Jalankan ulang lewat konfigurasi yang memuatnya. Kunci hanya terbaca saat build, jadi hot reload tidak cukup. |
 | Aplikasi langsung tertutup setelah pembaruan skema | Hapus data lama: copot pasang aplikasi dari perangkat, lalu `flutter run` lagi. |
 | Kamera tidak terbuka | Izinkan akses kamera di **Pengaturan, Aplikasi, SmartReceipt, Izin**. Di emulator, gunakan Galeri atau File. |
 | Tampilan terasa patah-patah | Mode debug lebih lambat. Coba `flutter run --release` pada HP asli. |
@@ -274,10 +319,5 @@ Algoritma klasifikasi (TF-IDF dan Multinomial Naive Bayes), parsing struk, dan a
 - Diuji pada Android; iOS belum diuji.
 - Data tersimpan **lokal di perangkat**; belum ada pencadangan atau sinkronisasi.
 
-## 13. Tim Pengembang
-**Kelas D, Kelompok 5**
+## 13. Pengembang
 - Satria Badrus Salam (240605110201)
-- Muh. Reza Zulfikar (240605110196)
-- Dian Febrian Nur C. (240605110189)
-
-Dosen Pengampu: **Supriyono, M.Kom**

@@ -313,10 +313,11 @@ class StoreAddressExtractor {
   static final RegExp _otherNoise = RegExp(
       r'\b(?:kasir|cashier|struk|faktur|invoice|no\.?\s*(?:trx|transaksi|nota|struk)|member|selamat|welcome|terima\s*kasih|thank)\b',
       caseSensitive: false);
-  static final RegExp _companyLine =
-      RegExp(r'^\(?\s*(?:pt|cv|ud|pd)\b\.?\s', caseSensitive: false);
+  static final RegExp _companyLine = RegExp(
+      r'^\(?\s*(?:p\.?\s?t|c\.?\s?v|ud|pd)\b\.?\s',
+      caseSensitive: false);
   static final RegExp _headOffice = RegExp(
-      r'\b(?:kantor\s*pusat|head\s*office|gedung\s*menara|menara)\b',
+      r'\b(?:kantor\s*pusat|head\s*office|gedung\s*menara|menara|alfa\s*tower|alam\s*sutera|indomarco|sumber\s*alfaria|pantai\s*indah\s*kapuk)\b',
       caseSensitive: false);
 
   static final RegExp _date = RegExp(
@@ -412,7 +413,12 @@ class StoreAddressExtractor {
       final String line = raw[i];
       final bool addressish = _score(line) >= 2;
       if (!addressish && _itemOrTotal.hasMatch(line)) break;
-      if (!addressish && out.length >= 2 && !_phone.hasMatch(line)) {
+      // Baris NPWP ("01.336.238.9-054.000") memuat angka bertitik tetapi bukan
+      // harga; alamat cabang justru sering tercetak di bawahnya.
+      if (!addressish &&
+          out.length >= 2 &&
+          !_phone.hasMatch(line) &&
+          !_npwp.hasMatch(line)) {
         if (_amount.hasMatch(line) || _priceTail.hasMatch(line)) break;
       }
       out.add(_Line(i, line));
@@ -470,6 +476,7 @@ class StoreAddressExtractor {
     if (_provinceKey.hasMatch(line)) s += 2;
     if (_buildingKey.hasMatch(line)) s += 2;
     if (_postal.hasMatch(line) &&
+        !_date.hasMatch(line) &&
         !_amount.hasMatch(line) &&
         !RegExp(r'\d{6,}').hasMatch(line)) {
       s += 3;
@@ -572,8 +579,18 @@ class StoreAddressExtractor {
     // Baris pertama yang berhuruf adalah nama toko, bukan cabang.
     final int merchantPos = lines.indexWhere(
         (_Line l) => !l.noise && RegExp(r'[A-Za-z]{3}').hasMatch(l.text));
-    if (pos - 1 <= merchantPos) return null;
     final String m = _key(merchant ?? '');
+    // "INDOMARET - BARAN": cabang ditulis di baris nama toko setelah tanda
+    // pisah.
+    if (pos - 1 == merchantPos && m.isNotEmpty) {
+      final RegExpMatch? dash =
+          RegExp(r'^(.{3,}?)\s+[-–]\s+([A-Za-z][A-Za-z .]{2,})$')
+              .firstMatch(prev.text.trim());
+      if (dash != null && _key(dash.group(1)!).contains(m)) {
+        return _titleCase(_clean(dash.group(2)!));
+      }
+    }
+    if (pos - 1 <= merchantPos) return null;
     final String p = _key(prev.text);
     if (m.isNotEmpty && (p == m || p.contains(m) && p.length - m.length < 3)) {
       return null;
@@ -717,7 +734,26 @@ class StoreAddressExtractor {
           .firstMatch(body);
       if (no != null) {
         houseNo = no.group(1)?.replaceAll(' ', '');
-        body = body.replaceRange(no.start, no.end, ' ');
+        // "JL. PROF. MOCH YAMIN NO.6-8 KLOJEN": kata sesudah nomor rumah adalah
+        // wilayah (kecamatan/kelurahan), bukan bagian nama jalan.
+        final String after = body.substring(no.end).trim();
+        final bool areaAfter = houseNo != null &&
+            RegExp(r'^[A-Za-z]{4,}(?: [A-Za-z]{3,}){0,2}$').hasMatch(after) &&
+            !RegExp(r'^(?:blok|lantai|lt|unit|kav|rt|rw)\b',
+                    caseSensitive: false)
+                .hasMatch(after);
+        if (areaAfter) {
+          body = body.substring(0, no.start);
+          final String? knownCity =
+              _matchKnown(after, IndonesianPlaces.cities, fuzzy: false);
+          if (knownCity != null) {
+            trailingCity ??= knownCity;
+          } else {
+            district ??= after;
+          }
+        } else {
+          body = body.replaceRange(no.start, no.end, ' ');
+        }
       }
       body = _clean(body).replaceAllMapped(RegExp(r'([A-Za-z]{3,})(\d+)\b'),
           (Match m) => '${m.group(1)} ${m.group(2)}');
@@ -779,7 +815,8 @@ class StoreAddressExtractor {
         }
       }
     }
-    String? leftoverVillage;
+    // Potongan nama tempat tanpa kata kunci, sesuai urutan di struk.
+    final List<String> leftovers = <String>[];
     for (final String part in text.split(',')) {
       final String seg = _clean(part);
       if (seg.length < 3 || !RegExp(r'[A-Za-z]{3}').hasMatch(seg)) continue;
@@ -796,13 +833,20 @@ class StoreAddressExtractor {
         continue;
       }
       if (known != null) continue;
-      if (leftoverVillage == null &&
-          (street != null || district != null) &&
+      if ((street != null || district != null) &&
           _looksLikePlaceName(seg) &&
           !_buildingKey.hasMatch(seg)) {
-        leftoverVillage = seg;
+        leftovers.add(seg);
       }
     }
+    // Urutan alamat Indonesia: dusun, desa/kelurahan, kecamatan, kota.
+    // Tanpa "Kec.", potongan terakhir sebelum kota adalah kecamatan
+    // ("Baran, Urek Urek, Gondanglegi, Malang"); desa adalah potongan tepat
+    // sebelum kecamatan ("Krajan, Ketawang, Kec. Gondanglegi" -> Ketawang).
+    if (district == null && city != null && leftovers.length >= 2) {
+      district = leftovers.removeLast();
+    }
+    final String? leftoverVillage = leftovers.isEmpty ? null : leftovers.last;
 
     String? tc(String? s) => s == null ? null : _titleCase(s);
     return StoreAddress(
@@ -816,6 +860,12 @@ class StoreAddressExtractor {
       postalCode: postal,
     );
   }
+
+  static const List<String> _splitKeywords = <String>[
+    'Kabupaten',
+    'Kecamatan',
+    'Kelurahan',
+  ];
 
   /// Memisahkan nama kota di ujung teks ("Cilandak Jakarta Selatan" ->
   /// "Cilandak" + "Jakarta Selatan"). Hanya kota yang tertulis persis, dan
@@ -839,6 +889,11 @@ class StoreAddressExtractor {
   /// Memperbaiki salah baca OCR pada kata kunci dan memperluas singkatan.
   String _normalize(String line) {
     String s = line.replaceFirst(_addressLabel, '');
+    // Kata kunci yang terpotong spasi oleh OCR: "Kabupat en" -> "Kabupaten".
+    for (final String word in _splitKeywords) {
+      final String loose = word.split('').join(r'\s?');
+      s = s.replaceAll(RegExp('\\b$loose\\b', caseSensitive: false), word);
+    }
     // "JI." / "J1." / "Jln" -> "Jalan".
     s = s.replaceAllMapped(
         RegExp(r'(^|[\s,(])(?:jalan|jln|jl|j[I1])\b\.?\s*',

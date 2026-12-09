@@ -176,8 +176,8 @@ void main() {
     );
     expect(hasTopic(a, InsightTopic.merchant), isTrue);
     expect(a.topMerchants.first.name, 'Hypermart');
-    final MerchantStat kopi = a.topMerchants
-        .firstWhere((MerchantStat m) => m.name.toLowerCase() == 'kopi kenangan');
+    final MerchantStat kopi = a.topMerchants.firstWhere(
+        (MerchantStat m) => m.name.toLowerCase() == 'kopi kenangan');
     expect(kopi.visits, 3);
   });
 
@@ -222,7 +222,8 @@ void main() {
       return <double>[for (int m = 1; m <= 12; m++) values[m] ?? 0];
     }
 
-    test('mendeteksi kenaikan 3 bulan berturut-turut, bulan terboros, dan YoY', () {
+    test('mendeteksi kenaikan 3 bulan berturut-turut, bulan terboros, dan YoY',
+        () {
       final TrendAnalytics t = service.analyzeTrends(
         year: 2026,
         now: now, // 15 Oktober 2026
@@ -242,9 +243,12 @@ void main() {
       bool has(InsightTopic topic, String title) => t.insights.any(
             (Insight i) => i.topic == topic && i.title == title,
           );
-      expect(has(InsightTopic.monthlyTrend, 'Naik 3 bulan berturut-turut'), isTrue);
-      expect(has(InsightTopic.monthlyTrend, 'Bulan terboros: September'), isTrue);
-      expect(has(InsightTopic.yearlyTrend, 'Lebih boros 50% dari tahun lalu'), isTrue);
+      expect(has(InsightTopic.monthlyTrend, 'Naik 3 bulan berturut-turut'),
+          isTrue);
+      expect(
+          has(InsightTopic.monthlyTrend, 'Bulan terboros: September'), isTrue);
+      expect(has(InsightTopic.yearlyTrend, 'Lebih boros 50% dari tahun lalu'),
+          isTrue);
     });
 
     test('tanpa data menghasilkan pesan belum ada data tren', () {

@@ -119,8 +119,8 @@ class ManualEntryViewModel extends ChangeNotifier with SafeChangeNotifier {
           RecurringTransactionModel(
             userId: userId,
             merchantName: name,
-            totalAmount: amount!,
-            categoryId: categoryId!,
+            totalAmount: amount,
+            categoryId: categoryId,
             dayOfMonth: date.day,
             startMonth: MonthUtils.key(date),
             lastGenerated: MonthUtils.key(date),

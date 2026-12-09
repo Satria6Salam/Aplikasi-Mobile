@@ -43,6 +43,7 @@ Widget routerApp(Widget home, List<String> visited) {
         AppRoutes.analysis,
         AppRoutes.search,
         AppRoutes.priceCompare,
+        AppRoutes.nearbyStores,
         AppRoutes.storeMap,
         AppRoutes.categories,
         AppRoutes.scan,
@@ -93,6 +94,7 @@ void main() {
           AppRoutes.analysis,
           AppRoutes.search,
           AppRoutes.priceCompare,
+          AppRoutes.nearbyStores,
           AppRoutes.storeMap,
           AppRoutes.categories,
         },
@@ -321,7 +323,7 @@ void main() {
 
       // Kartu ringkasan tunggal untuk pengeluaran (tidak ada kartu "Rekap" ganda).
       expect(find.textContaining('Total Pengeluaran'), findsOneWidget);
-      expect(find.text('Sisa uang bebas'), findsOneWidget);
+      expect(find.text('Saldo bulan lalu'), findsOneWidget);
       expect(find.text('Rekap Singkat'), findsNothing);
       expect(find.text('Wawasan untuk Anda'), findsNothing);
     });

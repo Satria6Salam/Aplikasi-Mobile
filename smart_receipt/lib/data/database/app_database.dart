@@ -40,9 +40,7 @@ class AppDatabase {
   /// Migrasi skema; data pengguna lama tetap aman.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
-      for (final String statement in DatabaseSchema.upgradeToV2) {
-        await db.execute(statement);
-      }
+      await _executeAll(db, DatabaseSchema.upgradeToV2);
     }
     if (oldVersion < 4) {
       // Versi 4: menambahkan kategori baru (kategori yang sudah ada dilewati).
@@ -77,31 +75,39 @@ class AppDatabase {
       await _upgradeToV5(db);
     }
     if (oldVersion < 6) {
-      for (final String statement in DatabaseSchema.upgradeToV6) {
-        await db.execute(statement);
-      }
+      await _executeAll(db, DatabaseSchema.upgradeToV6);
     }
     if (oldVersion < 7) {
-      for (final String statement in DatabaseSchema.upgradeToV7) {
-        await db.execute(statement);
-      }
+      await _executeAll(db, DatabaseSchema.upgradeToV7);
     }
     if (oldVersion < 8) {
-      for (final String statement in DatabaseSchema.upgradeToV8) {
-        await db.execute(statement);
-      }
+      await _executeAll(db, DatabaseSchema.upgradeToV8);
     }
     if (oldVersion < 9) {
-      for (final String statement in DatabaseSchema.upgradeToV9) {
-        await db.execute(statement);
-      }
+      await _executeAll(db, DatabaseSchema.upgradeToV9);
     }
   }
 
   /// Versi 5: kolom kustomisasi kategori serta tabel anggaran dan transaksi berulang.
   Future<void> _upgradeToV5(Database db) async {
-    for (final String statement in DatabaseSchema.upgradeToV5) {
-      await db.execute(statement);
+    await _executeAll(db, DatabaseSchema.upgradeToV5);
+  }
+
+  /// Menjalankan pernyataan migrasi satu per satu. Objek yang sudah ada
+  /// (tabel/index/kolom dari migrasi yang pernah setengah jalan) dilewati,
+  /// agar aplikasi tidak macet di layar hitam saat dibuka.
+  Future<void> _executeAll(Database db, List<String> statements) async {
+    for (final String statement in statements) {
+      try {
+        await db.execute(statement);
+      } on DatabaseException catch (e) {
+        final String message = e.toString();
+        if (message.contains('already exists') ||
+            message.contains('duplicate column name')) {
+          continue;
+        }
+        rethrow;
+      }
     }
   }
 

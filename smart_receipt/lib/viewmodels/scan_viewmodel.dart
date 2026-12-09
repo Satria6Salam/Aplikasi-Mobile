@@ -392,6 +392,15 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
   /// True bila fitur lokasi toko tersedia (layanan terpasang).
   bool get locationEnabled => _locationService != null;
 
+  OcrEngine? _ocrEngine;
+  String? _ocrFallbackReason;
+
+  /// Mesin OCR yang membaca struk terakhir.
+  OcrEngine? get ocrEngine => _ocrEngine;
+
+  /// Alasan beralih ke ML Kit offline (mis. tanpa internet), bila ada.
+  String? get ocrFallbackReason => _ocrFallbackReason;
+
   List<String> _lastPlanMatches = const <String>[];
 
   /// Nama barang rencana belanja yang tercoret oleh struk terakhir yang disimpan.
@@ -566,9 +575,13 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
       await _ensureCategories();
       final String preparedPath = await _imageFormatService.prepare(imagePath);
 
-      await _setProgress('Membaca teks struk...');
+      await _setProgress('Membaca teks struk lewat OCR.space API...');
       final OcrResult firstOcr =
           await _ocrService.recognizeFromFile(preparedPath);
+      _ocrEngine = firstOcr.engine;
+      _ocrFallbackReason = firstOcr.engine == OcrEngine.mlKit
+          ? _ocrService.lastCloudError
+          : null;
       ReceiptReading reading = _bestReading(firstOcr);
       bool readable = firstOcr.isReadable;
       List<String> qualityNotes = const <String>[];
@@ -1161,7 +1174,8 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
       final List<TfidfFeatureModel> features = records.features;
       final List<TransactionItemModel> items = records.items;
       final String notes = draft.notes.trim();
-      final String address = draft.storeAddress.trim();
+      // Alamat dari teks struk hanya disimpan bila fitur lokasi aktif.
+      final String address = locationEnabled ? draft.storeAddress.trim() : '';
       final String branch = draft.storeBranch.trim();
       final StoreLocation? location = draft.location;
       final TransactionModel transaction = TransactionModel(
@@ -1340,7 +1354,8 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
       final _ScanRecords records =
           _buildRecords(draft, userId, storedImagePath, now, dominantCategory);
       final String branch = draft.storeBranch.trim();
-      final String address = draft.storeAddress.trim();
+      // Alamat dari teks struk hanya disimpan bila fitur lokasi aktif.
+      final String address = locationEnabled ? draft.storeAddress.trim() : '';
 
       await _transactionRepository.completeWithScan(
         transactionId: transactionId,

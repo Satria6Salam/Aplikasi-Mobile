@@ -20,6 +20,7 @@ class AppRoutes {
   static const String dataTools = '/data-tools';
   static const String shoppingPlan = '/shopping-plan';
   static const String storeMap = '/store-map';
+  static const String nearbyStores = '/nearby-stores';
   static const String search = '/search';
   static const String qris = '/qris';
   static const String qrisPending = '/qris-pending';

@@ -543,13 +543,18 @@ void main() {
       });
 
       expect(find.text('Pemasukan & Sisa Uang'), findsOneWidget);
-      expect(find.text('Sisa uang bebas'), findsOneWidget);
-      expect(find.text(rp(400000)), findsOneWidget,
-          reason: '3 jt − 2 jt − 0,6 jt');
+      // Saldo akhir tampil di kotak utama dan di baris "=" rekap.
+      expect(find.text('Saldo akhir'), findsNWidgets(2));
+      expect(find.text('Saldo bulan lalu'), findsOneWidget);
+      expect(find.text(rp(400000)), findsNWidgets(2),
+          reason: '0 + 3 jt − 2 jt − 0,6 jt');
+      expect(find.text('Terbawa ke bulan berikutnya'), findsOneWidget);
+      expect(find.textContaining('Hasil periode ini: +'), findsOneWidget);
+      expect(find.text('Jalur saldo'), findsOneWidget);
       expect(find.text(rp(3000000)), findsOneWidget);
       expect(find.text(rp(2000000)), findsOneWidget);
       expect(find.text(rp(600000)), findsOneWidget);
-      expect(find.text('Defisit'), findsNothing);
+      expect(find.text('Minus'), findsNothing);
       expect(find.textContaining('Dibelanjakan 67% dari pemasukan'),
           findsOneWidget);
       expect(find.text('6 bulan terakhir'), findsOneWidget);
@@ -569,8 +574,10 @@ void main() {
         h.expenses.expenseByMonth['2026-10'] = 1500000;
       });
 
-      expect(find.text('Defisit'), findsOneWidget);
-      expect(find.text(rp(-500000)), findsOneWidget);
+      expect(find.text('Minus'), findsOneWidget);
+      expect(find.text(rp(-500000)), findsNWidgets(2));
+      expect(find.textContaining('lebih banyak keluar daripada masuk'),
+          findsOneWidget);
     });
 
     testWidgets('tanpa pemasukan: mengajak mencatat', (tester) async {

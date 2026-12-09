@@ -4090,6 +4090,17 @@ class MlTrainingData {
       'keramik lantai',
       'ember cat',
       'tangga lipat',
+      // Kantong plastik di kasir minimarket (Alfamart mencetak "KP BRANDING").
+      'kp branding',
+      'kp branding m',
+      'kp branding s',
+      'kp branding l',
+      'kp alfamart',
+      'kantong plastik',
+      'kantong plastik besar',
+      'kantong plastik kecil',
+      'plastik kresek',
+      'plastik belanja',
     ],
     pakaianAksesori: <String>[
       'kaos',

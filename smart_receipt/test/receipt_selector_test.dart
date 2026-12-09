@@ -42,7 +42,8 @@ void main() {
   });
 
   test('bacaan yang lebih lengkap mendapat nilai lebih tinggi', () {
-    final ReceiptReading partial = reading('INDOMARET\n01/10/2026\nRoti 12.000');
+    final ReceiptReading partial =
+        reading('INDOMARET\n01/10/2026\nRoti 12.000');
     final ReceiptReading full = reading(_full, enhanced: true);
 
     expect(selector.score(full), greaterThan(selector.score(partial)));
@@ -54,7 +55,8 @@ void main() {
 
   test('foto asli dipertahankan bila hasil perjelasan tidak lebih baik', () {
     final ReceiptReading original = reading(_full);
-    final ReceiptReading worse = reading('INDOMARET\nRoti 12.000', enhanced: true);
+    final ReceiptReading worse =
+        reading('INDOMARET\nRoti 12.000', enhanced: true);
 
     final ReceiptReading chosen = selector.choose(original, worse);
     expect(chosen.fromEnhancedImage, isFalse);

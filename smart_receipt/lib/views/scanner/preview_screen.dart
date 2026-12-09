@@ -8,6 +8,7 @@ import '../../core/theme/app_icons.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/thousands_separator_formatter.dart';
 import '../../data/models/transaction_model.dart';
+import '../../services/ocr_service.dart' show OcrEngine;
 import '../../viewmodels/scan_viewmodel.dart';
 import '../widgets/ai_result_badge.dart';
 import '../widgets/confirm_dialog.dart';
@@ -385,6 +386,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       onAction: _skip,
                     ),
                   ],
+                  if (scan.ocrEngine != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    MessageBanner(
+                      message: scan.ocrEngine == OcrEngine.ocrSpace
+                          ? 'Teks struk dibaca oleh OCR.space API (online).'
+                          : 'Teks struk dibaca oleh ML Kit (offline)'
+                              '${scan.ocrFallbackReason == null ? '.' : ' karena ${scan.ocrFallbackReason}'}',
+                      type: scan.ocrEngine == OcrEngine.ocrSpace
+                          ? BannerType.success
+                          : BannerType.warning,
+                    ),
+                  ],
                   if (draft.memoryApplied > 0) ...[
                     const SizedBox(height: AppSpacing.md),
                     MessageBanner(
@@ -414,8 +427,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           draft.items.isNotEmpty && !scan.hasTotalMismatch,
                           detail: scan.hasTotalMismatch ? 'selisih' : null,
                         ),
-                        ScanCheck(
-                            'Alamat', draft.storeAddress.trim().isNotEmpty),
+                        if (scan.locationEnabled)
+                          ScanCheck(
+                              'Alamat', draft.storeAddress.trim().isNotEmpty),
                       ],
                     ),
                   ),
@@ -482,11 +496,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  const FadeSlideIn(
-                    delay: Duration(milliseconds: 120),
-                    child: StoreLocationCard(),
-                  ),
+                  if (scan.locationEnabled) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    const FadeSlideIn(
+                      delay: Duration(milliseconds: 120),
+                      child: StoreLocationCard(),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   GroupedItemsSection(
                     groups: scan.groupedItems,

@@ -478,7 +478,8 @@ void main() {
       await scanWithLocation(
         location,
         FakeTransactionRepository(),
-        receipt: 'INDOMARET\nJl. Raya Malang\n$today\nRoti 12.000\nTOTAL 12.000',
+        receipt:
+            'INDOMARET\nJl. Raya Malang\n$today\nRoti 12.000\nTOTAL 12.000',
         source: ScanSource.camera,
       );
 
@@ -509,7 +510,8 @@ void main() {
       expect(scan.draft!.locationStatus, LocationLookupStatus.notFound);
 
       location.result = urek;
-      scan.updateStoreAddress('Jl. Raya Urek Urek, Kec. Gondanglegi, Kab. Malang');
+      scan.updateStoreAddress(
+          'Jl. Raya Urek Urek, Kec. Gondanglegi, Kab. Malang');
       await scan.searchLocation();
 
       expect(location.lookedUp.last.district, 'Gondanglegi');
@@ -543,7 +545,8 @@ void main() {
 
     test('galat jaringan ditampilkan tanpa menggagalkan pratinjau', () async {
       final FakeLocationService location = FakeLocationService(
-        error: const GeocodingException('Tidak dapat terhubung ke server peta.'),
+        error:
+            const GeocodingException('Tidak dapat terhubung ke server peta.'),
       );
       final ScanViewModel scan =
           await scanWithLocation(location, FakeTransactionRepository());
@@ -584,7 +587,8 @@ void main() {
     }
 
     test('transaksi di toko yang sama digabung, cabang berbeda dipisah', () {
-      final List<StorePlace> places = StoreMapViewModel.group(<TransactionModel>[
+      final List<StorePlace> places =
+          StoreMapViewModel.group(<TransactionModel>[
         tx('Indomaret', -8.17810, 112.63550, 28000),
         tx('Indomaret', -8.17812, 112.63555, 12000), // ±6 m: toko yang sama
         tx('Indomaret', -8.20000, 112.60000, 5000), // cabang lain
@@ -593,8 +597,8 @@ void main() {
 
       expect(places, hasLength(3));
       expect(places.first.merchantName, 'Alfamart');
-      final StorePlace urek = places
-          .firstWhere((StorePlace p) => p.merchantName == 'Indomaret' && p.visits == 2);
+      final StorePlace urek = places.firstWhere(
+          (StorePlace p) => p.merchantName == 'Indomaret' && p.visits == 2);
       expect(urek.totalSpent, 40000);
     });
   });

@@ -31,8 +31,10 @@ void main() {
     });
 
     test('periode sebelumnya dan berikutnya melintasi batas tahun', () {
-      expect(DashboardPeriod.month(2026, 1).previous, DashboardPeriod.month(2025, 12));
-      expect(DashboardPeriod.month(2025, 12).next, DashboardPeriod.month(2026, 1));
+      expect(DashboardPeriod.month(2026, 1).previous,
+          DashboardPeriod.month(2025, 12));
+      expect(
+          DashboardPeriod.month(2025, 12).next, DashboardPeriod.month(2026, 1));
       expect(
         DashboardPeriod.day(DateTime(2026, 1, 1)).previous,
         DashboardPeriod.day(DateTime(2025, 12, 31)),
@@ -62,7 +64,8 @@ void main() {
     });
 
     test('ThousandsSeparatorFormatter memberi pemisah ribuan', () {
-      final ThousandsSeparatorFormatter formatter = ThousandsSeparatorFormatter();
+      final ThousandsSeparatorFormatter formatter =
+          ThousandsSeparatorFormatter();
       expect(_type(formatter, '17000').text, '17.000');
       expect(_type(formatter, '1234567').text, '1.234.567');
       expect(_type(formatter, '875000').text, '875.000');

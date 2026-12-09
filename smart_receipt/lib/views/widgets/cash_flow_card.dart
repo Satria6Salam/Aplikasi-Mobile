@@ -70,9 +70,10 @@ class _CashFlowScopeState extends State<CashFlowScope> {
   }
 }
 
-/// Kartu "Pemasukan & Sisa Uang": uang masuk, uang keluar, dan uang yang
-/// ditabung, lalu hasilnya, yaitu sisa uang bebas. Ketiganya ditampilkan agar
-/// rumus "pemasukan − pengeluaran − tabungan" bisa dicek langsung.
+/// Kartu "Pemasukan & Sisa Uang": saldo yang terbawa dari periode lalu,
+/// uang masuk, uang keluar, dan uang yang ditabung, lalu saldo akhir yang
+/// terbawa ke periode berikutnya. Disusun sebagai rekap bertahap agar jalur
+/// "saldo lalu + pemasukan − pengeluaran − tabungan = saldo akhir" terbaca.
 class CashFlowBalanceCard extends StatelessWidget {
   const CashFlowBalanceCard({super.key});
 
@@ -116,37 +117,15 @@ class CashFlowBalanceCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(AppFormatters.period(period), style: textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
-          _FreeBalance(flow: flow),
+          _ClosingBalance(flow: flow, period: period),
           const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: _Figure(
-                  label: 'Pemasukan',
-                  value: flow.income,
-                  color: AppColors.emeraldDeep,
-                ),
-              ),
-              Expanded(
-                child: _Figure(
-                  label: 'Pengeluaran',
-                  value: flow.expense,
-                  color: AppColors.error,
-                ),
-              ),
-              Expanded(
-                child: _Figure(
-                  label: 'Ditabung',
-                  value: flow.saved,
-                  color: AppColors.warningDeep,
-                ),
-              ),
-            ],
-          ),
+          _Recap(flow: flow, period: period),
           if (noIncome) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Belum ada pemasukan pada periode ini. Catat pemasukan agar sisa uang Anda bisa dihitung.',
+              flow.opening.abs() > 0.5
+                  ? 'Belum ada pemasukan pada periode ini. Saldo di atas berasal dari sisa periode sebelumnya.'
+                  : 'Belum ada pemasukan pada periode ini. Catat pemasukan agar sisa uang Anda bisa dihitung.',
               style: textTheme.bodySmall,
             ),
           ] else ...[
@@ -229,6 +208,15 @@ class CashFlowTrendCard extends StatelessWidget {
                 _Legend(color: AppColors.error, label: 'Pengeluaran'),
               ],
             ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Jalur saldo', style: textTheme.titleSmall),
+            const SizedBox(height: 2),
+            Text(
+              'Saldo akhir tiap bulan terbawa menjadi saldo awal bulan berikutnya.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _BalancePath(months: vm.trend),
           ],
         ),
       ),
@@ -236,21 +224,39 @@ class CashFlowTrendCard extends StatelessWidget {
   }
 }
 
-/// Sisa uang bebas, ditonjolkan; merah bila defisit.
-class _FreeBalance extends StatelessWidget {
-  const _FreeBalance({required this.flow});
+/// Label saldo terbawa sesuai jenis periode.
+String _openingLabel(DashboardPeriod period) {
+  switch (period.mode) {
+    case PeriodMode.day:
+      return 'Saldo hari sebelumnya';
+    case PeriodMode.month:
+      return 'Saldo bulan lalu';
+    case PeriodMode.year:
+      return 'Saldo tahun lalu';
+  }
+}
+
+/// Saldo akhir periode, ditonjolkan; merah bila minus.
+class _ClosingBalance extends StatelessWidget {
+  const _ClosingBalance({required this.flow, required this.period});
 
   final CashFlow flow;
+  final DashboardPeriod period;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final bool deficit = flow.isDeficit;
+    final bool negative = flow.isClosingNegative;
+    final String next = switch (period.mode) {
+      PeriodMode.day => 'hari berikutnya',
+      PeriodMode.month => 'bulan berikutnya',
+      PeriodMode.year => 'tahun berikutnya',
+    };
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: deficit ? AppColors.errorTint : AppColors.emeraldTint,
+        color: negative ? AppColors.errorTint : AppColors.emeraldTint,
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
@@ -258,8 +264,8 @@ class _FreeBalance extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Sisa uang bebas', style: textTheme.bodySmall),
-              if (deficit) ...[
+              Text('Saldo akhir', style: textTheme.bodySmall),
+              if (negative) ...[
                 const SizedBox(width: 8),
                 Container(
                   padding:
@@ -269,7 +275,7 @@ class _FreeBalance extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Defisit',
+                    'Minus',
                     style: textTheme.labelSmall?.copyWith(
                         color: AppColors.white, fontWeight: FontWeight.w700),
                   ),
@@ -282,16 +288,133 @@ class _FreeBalance extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              AppFormatters.rupiah(flow.free),
+              AppFormatters.rupiah(flow.closing),
               style: AppTextStyles.amount(
                 size: 26,
-                color: deficit ? AppColors.error : AppColors.emeraldDeep,
+                color: negative ? AppColors.error : AppColors.emeraldDeep,
               ),
             ),
           ),
-          Text(
-            'Pemasukan − pengeluaran − tabungan',
-            style: textTheme.bodySmall,
+          Text('Terbawa ke $next', style: textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rekap bertahap: saldo lalu + pemasukan − pengeluaran − tabungan
+/// = saldo akhir, plus hasil bersih periode ini.
+class _Recap extends StatelessWidget {
+  const _Recap({required this.flow, required this.period});
+
+  final CashFlow flow;
+  final DashboardPeriod period;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    // Setoran negatif = penarikan tabungan, yang menambah saldo.
+    final bool withdrew = flow.saved < -0.5;
+    final double net = flow.free;
+    return Column(
+      children: [
+        _RecapLine(
+          sign: '',
+          label: _openingLabel(period),
+          value: flow.opening,
+          color: flow.opening < -0.5 ? AppColors.error : AppColors.coolGray,
+        ),
+        _RecapLine(
+          sign: '+',
+          label: 'Pemasukan',
+          value: flow.income,
+          color: AppColors.emeraldDeep,
+        ),
+        _RecapLine(
+          sign: '−',
+          label: 'Pengeluaran',
+          value: flow.expense,
+          color: AppColors.error,
+        ),
+        _RecapLine(
+          sign: withdrew ? '+' : '−',
+          label: withdrew ? 'Ditarik dari tabungan' : 'Ditabung',
+          value: flow.saved.abs(),
+          color: AppColors.warningDeep,
+        ),
+        const Divider(height: AppSpacing.md),
+        _RecapLine(
+          sign: '=',
+          label: 'Saldo akhir',
+          value: flow.closing,
+          color: flow.isClosingNegative ? AppColors.error : AppColors.emeraldDeep,
+          bold: true,
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Hasil periode ini: ${net >= 0 ? '+' : '−'}${AppFormatters.rupiah(net.abs())}'
+            '${flow.isDeficit ? ' (lebih banyak keluar daripada masuk)' : ''}',
+            style: textTheme.bodySmall?.copyWith(
+              color: flow.isDeficit ? AppColors.error : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RecapLine extends StatelessWidget {
+  const _RecapLine({
+    required this.sign,
+    required this.label,
+    required this.value,
+    required this.color,
+    this.bold = false,
+  });
+
+  final String sign;
+  final String label;
+  final double value;
+  final Color color;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final FontWeight weight = bold ? FontWeight.w700 : FontWeight.w500;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 18,
+            child: Text(
+              sign,
+              style: textTheme.bodyMedium
+                  ?.copyWith(color: color, fontWeight: FontWeight.w700),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              label,
+              style: textTheme.bodyMedium?.copyWith(fontWeight: weight),
+            ),
+          ),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                AppFormatters.rupiah(value),
+                style: AppTextStyles.amount(
+                  size: bold ? 16 : 14,
+                  color: color,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -299,33 +422,64 @@ class _FreeBalance extends StatelessWidget {
   }
 }
 
-class _Figure extends StatelessWidget {
-  const _Figure({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+/// Jalur saldo per bulan: saldo awal → saldo akhir, dengan perubahan bersih.
+class _BalancePath extends StatelessWidget {
+  const _BalancePath({required this.months});
 
-  final String label;
-  final double value;
-  final Color color;
+  final List<MonthCashFlow> months;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final List<MonthCashFlow> shown = months
+        .where((MonthCashFlow m) =>
+            m.flow.hasData || m.flow.opening.abs() > 0.5)
+        .toList();
+    if (shown.isEmpty) return const SizedBox.shrink();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: textTheme.labelSmall),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            AppFormatters.rupiah(value),
-            style: AppTextStyles.amount(size: 14, color: color),
+        for (final MonthCashFlow m in shown)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 64,
+                  child: Text(
+                    '${AppFormatters.monthShort(m.month.month)} ${m.month.year}',
+                    style: textTheme.labelSmall,
+                  ),
+                ),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${AppFormatters.rupiah(m.flow.opening)} → '
+                      '${AppFormatters.rupiah(m.flow.closing)}',
+                      style: AppTextStyles.amount(
+                        size: 13,
+                        color: m.flow.isClosingNegative
+                            ? AppColors.error
+                            : AppColors.emeraldDeep,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${m.flow.free >= 0 ? '+' : '−'}'
+                  '${PriceLineChart.compact(m.flow.free.abs())}',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: m.flow.isDeficit
+                        ? AppColors.error
+                        : AppColors.emeraldDeep,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

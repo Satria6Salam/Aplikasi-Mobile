@@ -107,6 +107,11 @@ class ItemNameNormalizer {
       final String unit = size.group(2)!.toLowerCase();
       return '${size.group(1)}${unit == 'l' ? 'L' : unit}';
     }
+    // Satuan yang berdiri sendiri setelah angka: "350 ML" -> "350 ml".
+    if (RegExp(r'^(?:ml|gr|gram|kg|mg|cc|ltr|lt)$', caseSensitive: false)
+        .hasMatch(word)) {
+      return word.toLowerCase();
+    }
     if (RegExp(r'\d').hasMatch(word)) return word; // "3IN1", "250" apa adanya
     if (word.length <= 2) return word; // "TB", "KG" tanpa angka: apa adanya
     // Tanpa huruf hidup dan pendek: kode atau singkatan merek ("PPG", "MSG").

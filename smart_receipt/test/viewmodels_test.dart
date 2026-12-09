@@ -387,6 +387,9 @@ class FakeOcrService extends Fake implements OcrService {
   final List<String> readPaths = <String>[];
 
   @override
+  String? lastCloudError;
+
+  @override
   Future<OcrResult> recognizeFromFile(String imagePath) async {
     readPaths.add(imagePath);
     final Object? failure = error;

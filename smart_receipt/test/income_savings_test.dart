@@ -108,7 +108,8 @@ void main() {
       expect(p.fraction, 0);
     });
 
-    List<GoalProgress> twoGoals(DateTime now) => planner.evaluateAll(<SavingsGoalModel>[
+    List<GoalProgress> twoGoals(DateTime now) =>
+        planner.evaluateAll(<SavingsGoalModel>[
           goal(id: 1, name: 'Laptop'),
           goal(
             id: 2,
@@ -152,7 +153,8 @@ void main() {
 
       expect(s.containsKey(1), isFalse);
       expect(s.containsKey(2), isFalse);
-      expect(s[3], lessThanOrEqualTo(500000), reason: 'tidak melebihi sisa target');
+      expect(s[3], lessThanOrEqualTo(500000),
+          reason: 'tidak melebihi sisa target');
       expect(planner.suggestAllocation(goals, 0), isEmpty);
     });
   });
@@ -186,7 +188,8 @@ void main() {
     test('pemasukan: simpan, ubah, hapus, dan jumlah per rentang', () async {
       final IncomeModel a =
           await incomes.insert(income(DateTime(2026, 11, 1), 3000000));
-      await incomes.insert(income(DateTime(2026, 11, 20), 500000, source: 'Freelance'));
+      await incomes
+          .insert(income(DateTime(2026, 11, 20), 500000, source: 'Freelance'));
       await incomes.insert(income(DateTime(2026, 10, 1), 2800000));
       await incomes.insert(income(DateTime(2026, 11, 2), 999, userId: 2));
 
@@ -195,7 +198,8 @@ void main() {
           <double>[500000, 3000000, 2800000],
           reason: 'terbaru dulu, milik pengguna lain tidak ikut');
       expect(
-        await incomes.getTotalBetween(1, DateTime(2026, 11), DateTime(2026, 12)),
+        await incomes.getTotalBetween(
+            1, DateTime(2026, 11), DateTime(2026, 12)),
         3500000,
       );
       expect(
@@ -245,15 +249,19 @@ void main() {
           await newGoal('Liburan', 1500000, deadline: DateTime(2027, 1, 31));
       await newGoal('Milik orang lain', 1000, userId: 2);
 
-      await savings.insertDeposit(deposit(laptop.id!, 500000, DateTime(2026, 11, 3)));
-      await savings.insertDeposit(deposit(laptop.id!, 250000, DateTime(2026, 11, 20)));
-      await savings.insertDeposit(deposit(laptop.id!, -100000, DateTime(2026, 11, 21)));
+      await savings
+          .insertDeposit(deposit(laptop.id!, 500000, DateTime(2026, 11, 3)));
+      await savings
+          .insertDeposit(deposit(laptop.id!, 250000, DateTime(2026, 11, 20)));
+      await savings
+          .insertDeposit(deposit(laptop.id!, -100000, DateTime(2026, 11, 21)));
 
       final List<SavingsGoalModel> goals = await savings.getGoals(1);
 
       expect(goals.map((SavingsGoalModel g) => g.name),
           <String>['Liburan', 'Laptop', 'Dana darurat']);
-      expect(goals[1].savedAmount, 650000, reason: 'setoran dikurangi penarikan');
+      expect(goals[1].savedAmount, 650000,
+          reason: 'setoran dikurangi penarikan');
       expect(goals[0].savedAmount, 0);
       expect(goals[1].remaining, 7350000);
       expect(open.id, isNotNull);
@@ -262,11 +270,14 @@ void main() {
 
     test('riwayat setoran terbaru dulu, dan hapus setoran', () async {
       final SavingsGoalModel g = await newGoal('Laptop', 8000000);
-      await savings.insertDeposit(deposit(g.id!, 100000, DateTime(2026, 10, 1)));
-      await savings.insertDeposit(deposit(g.id!, 200000, DateTime(2026, 11, 1)));
+      await savings
+          .insertDeposit(deposit(g.id!, 100000, DateTime(2026, 10, 1)));
+      await savings
+          .insertDeposit(deposit(g.id!, 200000, DateTime(2026, 11, 1)));
 
       final List<SavingsDepositModel> list = await savings.getDeposits(g.id!);
-      expect(list.map((SavingsDepositModel d) => d.amount), <double>[200000, 100000]);
+      expect(list.map((SavingsDepositModel d) => d.amount),
+          <double>[200000, 100000]);
 
       await savings.deleteDeposit(list.first.id!);
       expect((await savings.getGoal(g.id!))!.savedAmount, 100000);
@@ -274,7 +285,8 @@ void main() {
 
     test('menghapus target ikut menghapus setorannya', () async {
       final SavingsGoalModel g = await newGoal('Laptop', 8000000);
-      await savings.insertDeposit(deposit(g.id!, 100000, DateTime(2026, 11, 1)));
+      await savings
+          .insertDeposit(deposit(g.id!, 100000, DateTime(2026, 11, 1)));
 
       await savings.deleteGoal(g.id!);
 
@@ -282,7 +294,8 @@ void main() {
       expect(await db.query('savings_deposits'), isEmpty);
     });
 
-    test('menghapus pemasukan hanya melepas tautan setoran, uang tetap di target',
+    test(
+        'menghapus pemasukan hanya melepas tautan setoran, uang tetap di target',
         () async {
       final IncomeModel inc =
           await incomes.insert(income(DateTime(2026, 11, 1), 3000000));
@@ -306,7 +319,8 @@ void main() {
       ]);
 
       expect(
-        await savings.getNetDepositsBetween(1, DateTime(2026, 11), DateTime(2026, 12)),
+        await savings.getNetDepositsBetween(
+            1, DateTime(2026, 11), DateTime(2026, 12)),
         400000,
       );
     });
@@ -386,7 +400,8 @@ void main() {
     test('bulan berjalan menunggu tanggalnya tiba', () async {
       await recurring(day: 30, start: '2026-11');
 
-      expect(await service.generateDue(1, now: DateTime(2026, 11, 25)), isEmpty);
+      expect(
+          await service.generateDue(1, now: DateTime(2026, 11, 25)), isEmpty);
       final List<IncomeModel> due =
           await service.generateDue(1, now: DateTime(2026, 11, 30));
       expect(due.single.date, DateTime(2026, 11, 30));
@@ -405,7 +420,8 @@ void main() {
       final RecurringIncomeModel r = await recurring();
       await incomes.setRecurringActive(r.id!, false);
 
-      expect(await service.generateDue(1, now: DateTime(2026, 11, 25)), isEmpty);
+      expect(
+          await service.generateDue(1, now: DateTime(2026, 11, 25)), isEmpty);
     });
 
     test('otomatis menyisihkan ke target tiap pemasukan dibuat', () async {
@@ -415,9 +431,11 @@ void main() {
       final List<IncomeModel> made =
           await service.generateDue(1, now: DateTime(2026, 11, 25));
 
-      final List<SavingsDepositModel> deposits = await savings.getDeposits(g.id!);
+      final List<SavingsDepositModel> deposits =
+          await savings.getDeposits(g.id!);
       expect(deposits, hasLength(3));
-      expect(deposits.every((SavingsDepositModel d) => d.amount == 500000), isTrue);
+      expect(deposits.every((SavingsDepositModel d) => d.amount == 500000),
+          isTrue);
       expect(deposits.map((SavingsDepositModel d) => d.incomeId).toSet(),
           made.map((IncomeModel i) => i.id).toSet(),
           reason: 'setiap setoran tertaut ke pemasukan asalnya');
@@ -430,7 +448,8 @@ void main() {
 
       await service.generateDue(1, now: DateTime(2026, 11, 25));
 
-      final List<SavingsDepositModel> deposits = await savings.getDeposits(g.id!);
+      final List<SavingsDepositModel> deposits =
+          await savings.getDeposits(g.id!);
       expect(deposits.map((SavingsDepositModel d) => d.amount).toList()..sort(),
           <double>[100000, 500000]);
       expect((await savings.getGoal(g.id!))!.isCompleted, isTrue);
@@ -491,7 +510,8 @@ void main() {
     });
     tearDown(() => db.close());
 
-    test('sisa = pemasukan - pengeluaran - tabungan (contoh Oktober)', () async {
+    test('sisa = pemasukan - pengeluaran - tabungan (contoh Oktober)',
+        () async {
       await incomes.insert(IncomeModel(
         userId: 1,
         source: 'Uang saku',
@@ -499,8 +519,10 @@ void main() {
         date: DateTime(2026, 10, 1),
         createdAt: DateTime(2026, 10, 1),
       ));
-      await addExpense(db, userId: 1, date: DateTime(2026, 10, 5), total: 1200000);
-      await addExpense(db, userId: 1, date: DateTime(2026, 10, 20), total: 800000);
+      await addExpense(db,
+          userId: 1, date: DateTime(2026, 10, 5), total: 1200000);
+      await addExpense(db,
+          userId: 1, date: DateTime(2026, 10, 20), total: 800000);
       final SavingsGoalModel g = await savings.insertGoal(SavingsGoalModel(
         userId: 1,
         name: 'Laptop',
@@ -542,9 +564,17 @@ void main() {
       ));
       await savings.insertDeposits(<SavingsDepositModel>[
         SavingsDepositModel(
-            goalId: g.id!, userId: 1, amount: 600000, date: DateTime(2026, 11, 2), createdAt: DateTime(2026, 11, 2)),
+            goalId: g.id!,
+            userId: 1,
+            amount: 600000,
+            date: DateTime(2026, 11, 2),
+            createdAt: DateTime(2026, 11, 2)),
         SavingsDepositModel(
-            goalId: g.id!, userId: 1, amount: -200000, date: DateTime(2026, 11, 20), createdAt: DateTime(2026, 11, 20)),
+            goalId: g.id!,
+            userId: 1,
+            amount: -200000,
+            date: DateTime(2026, 11, 20),
+            createdAt: DateTime(2026, 11, 20)),
       ]);
 
       final CashFlow flow =
@@ -562,13 +592,78 @@ void main() {
         date: DateTime(2026, 11, 1),
         createdAt: DateTime(2026, 11, 1),
       ));
-      await addExpense(db, userId: 1, date: DateTime(2026, 11, 3), total: 1500000);
+      await addExpense(db,
+          userId: 1, date: DateTime(2026, 11, 3), total: 1500000);
 
       final CashFlow flow =
           await service.forRange(1, DateTime(2026, 11), DateTime(2026, 12));
 
       expect(flow.free, -500000);
       expect(flow.isDeficit, isTrue);
+    });
+
+    test('sisa bulan lalu terbawa ke bulan berikutnya', () async {
+      // November: masuk 500.000, keluar 400.000 -> sisa 100.000.
+      await incomes.insert(IncomeModel(
+        userId: 1,
+        source: 'Uang saku',
+        amount: 500000,
+        date: DateTime(2026, 11, 1),
+        createdAt: DateTime(2026, 11, 1),
+      ));
+      await addExpense(db,
+          userId: 1, date: DateTime(2026, 11, 10), total: 400000);
+
+      final CashFlow nov =
+          await service.forRange(1, DateTime(2026, 11), DateTime(2026, 12));
+      expect(nov.opening, 0);
+      expect(nov.closing, 100000);
+
+      // Desember tanpa data: saldo 100.000 tetap terbawa.
+      CashFlow dec =
+          await service.forRange(1, DateTime(2026, 12), DateTime(2027, 1));
+      expect(dec.opening, 100000);
+      expect(dec.free, 0);
+      expect(dec.closing, 100000);
+
+      // Desember + pemasukan 300.000 -> saldo akhir 400.000.
+      await incomes.insert(IncomeModel(
+        userId: 1,
+        source: 'Uang saku',
+        amount: 300000,
+        date: DateTime(2026, 12, 2),
+        createdAt: DateTime(2026, 12, 2),
+      ));
+      dec = await service.forRange(1, DateTime(2026, 12), DateTime(2027, 1));
+      expect(dec.opening, 100000);
+      expect(dec.free, 300000);
+      expect(dec.closing, 400000);
+
+      // Jalur saldo: saldo akhir tiap bulan = saldo awal bulan berikutnya.
+      final List<MonthCashFlow> path =
+          await service.lastMonths(1, 3, now: DateTime(2027, 1, 15));
+      expect(path.map((MonthCashFlow m) => m.flow.opening).toList(),
+          <double>[0, 100000, 400000]);
+      expect(path.map((MonthCashFlow m) => m.flow.closing).toList(),
+          <double>[100000, 400000, 400000]);
+    });
+
+    test('defisit bulan lalu mengurangi saldo bulan ini', () async {
+      await addExpense(db,
+          userId: 1, date: DateTime(2026, 10, 3), total: 200000);
+      await incomes.insert(IncomeModel(
+        userId: 1,
+        source: 'Gaji',
+        amount: 1000000,
+        date: DateTime(2026, 11, 1),
+        createdAt: DateTime(2026, 11, 1),
+      ));
+
+      final CashFlow nov =
+          await service.forRange(1, DateTime(2026, 11), DateTime(2026, 12));
+      expect(nov.opening, -200000);
+      expect(nov.closing, 800000);
+      expect(nov.isClosingNegative, isFalse);
     });
 
     test('enam bulan terakhir, terlama dulu, bulan tanpa data bernilai nol',
@@ -580,7 +675,8 @@ void main() {
         date: DateTime(2026, 11, 1),
         createdAt: DateTime(2026, 11, 1),
       ));
-      await addExpense(db, userId: 1, date: DateTime(2026, 8, 10), total: 700000);
+      await addExpense(db,
+          userId: 1, date: DateTime(2026, 8, 10), total: 700000);
 
       final List<MonthCashFlow> months =
           await service.lastMonths(1, 6, now: DateTime(2026, 11, 25));
@@ -633,7 +729,8 @@ void main() {
       );
       await addUser(db, 1);
       expect(
-        (await db.rawQuery("SELECT name FROM sqlite_master WHERE name = 'incomes'")),
+        (await db
+            .rawQuery("SELECT name FROM sqlite_master WHERE name = 'incomes'")),
         isEmpty,
       );
 
@@ -647,7 +744,8 @@ void main() {
       expect(tables, hasLength(4));
       expect((await db.query('users')), hasLength(1), reason: 'data lama utuh');
 
-      final IncomeRepository repo = IncomeRepository(database: MemoryDatabase(db));
+      final IncomeRepository repo =
+          IncomeRepository(database: MemoryDatabase(db));
       await repo.insert(IncomeModel(
         userId: 1,
         source: 'Gaji',

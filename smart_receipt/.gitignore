@@ -46,3 +46,6 @@ app.*.map.json
 
 # Hasil build Android (dibuat ulang setiap build)
 /android/build/
+
+# Kunci API (jangan di-commit; salin dari keys.example.json)
+keys.json

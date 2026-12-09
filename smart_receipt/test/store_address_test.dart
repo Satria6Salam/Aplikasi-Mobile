@@ -43,7 +43,8 @@ void main() {
           'PPG\n'
           '500.000 X1 500.000';
 
-      final StoreAddress a = extractor.extract(raw, merchantName: 'Surya Elektronik');
+      final StoreAddress a =
+          extractor.extract(raw, merchantName: 'Surya Elektronik');
 
       expect(a.street, 'Jalan Veteran Utara');
       expect(a.houseNumber, '248B');
@@ -75,7 +76,8 @@ void main() {
           'Nasi Gudeg 15.000\n'
           'TOTAL 15.000';
 
-      final StoreAddress a = extractor.extract(raw, merchantName: 'Warung Bu Siti');
+      final StoreAddress a =
+          extractor.extract(raw, merchantName: 'Warung Bu Siti');
 
       expect(a.street, 'Jalan Kaliurang Km 5');
       expect(a.houseNumber, '12');
@@ -93,7 +95,8 @@ void main() {
           '01/10/2026\n'
           'Paracetamol 8.000';
 
-      final StoreAddress a = extractor.extract(raw, merchantName: 'Apotek Sehat');
+      final StoreAddress a =
+          extractor.extract(raw, merchantName: 'Apotek Sehat');
 
       expect(a.street, 'Jalan Diponegoro 45');
       expect(a.city, 'Surabaya');
@@ -106,14 +109,16 @@ void main() {
           '05/10/2026\n'
           'Kopi Susu 18.000';
 
-      final StoreAddress a = extractor.extract(raw, merchantName: 'Kopi Kenangan');
+      final StoreAddress a =
+          extractor.extract(raw, merchantName: 'Kopi Kenangan');
 
       expect(a.street, 'Ruko Galaxy Blok A2');
       expect(a.city, 'Kota Bekasi');
     });
 
     test('struk tanpa alamat menghasilkan alamat kosong', () {
-      const String raw = 'KEDAI KOPI\n01/10/2026\nKopi Susu 18.000\nTotal 18.000';
+      const String raw =
+          'KEDAI KOPI\n01/10/2026\nKopi Susu 18.000\nTotal 18.000';
 
       expect(extractor.extract(raw).isEmpty, isTrue);
     });
@@ -132,11 +137,13 @@ void main() {
       expect(q.first.text, 'Indomaret Urek Urek, Kabupaten Malang');
       // Tanpa awalan "Kecamatan" (Nominatim tidak menemukan hasil bila ada).
       expect(q.any((AddressQuery e) => e.text.contains('Kecamatan')), isFalse);
-      expect(q.map((AddressQuery e) => e.text), contains('Gondanglegi, Kabupaten Malang'));
+      expect(q.map((AddressQuery e) => e.text),
+          contains('Gondanglegi, Kabupaten Malang'));
       expect(q.map((AddressQuery e) => e.text),
           contains('Jalan Urek Urek, Kabupaten Malang'),
           reason: 'varian tanpa "Raya"');
-      expect(q.map((AddressQuery e) => e.precision),
+      expect(
+          q.map((AddressQuery e) => e.precision),
           containsAllInOrder(<LocationPrecision>[
             LocationPrecision.store,
             LocationPrecision.street,

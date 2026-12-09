@@ -16,6 +16,7 @@ import '../../views/profile/notification_settings_screen.dart';
 import '../../views/history/history_screen.dart';
 import '../../views/income/income_screen.dart';
 import '../../views/location/store_map_screen.dart';
+import '../../views/location/nearby_stores_screen.dart';
 import '../../views/price/price_comparison_screen.dart';
 import '../../views/qris/qris_pending_screen.dart';
 import '../../views/qris/qris_scan_screen.dart';
@@ -214,6 +215,11 @@ class AppRouter {
         GoRoute(
           path: AppRoutes.storeMap,
           pageBuilder: (context, state) => _page(state, const StoreMapScreen()),
+        ),
+        GoRoute(
+          path: AppRoutes.nearbyStores,
+          pageBuilder: (context, state) =>
+              _page(state, const NearbyStoresScreen()),
         ),
         GoRoute(
           path: AppRoutes.dataTools,

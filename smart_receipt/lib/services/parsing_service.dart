@@ -445,15 +445,25 @@ class ParsingService {
     caseSensitive: false,
   );
   static final RegExp _totalStrongExclude =
-      RegExp(r'sub\s*-?\s*total|kembali|change', caseSensitive: false);
+      RegExp(r'sub\.?\s*-?\s*t[a-z]{1,4}|kembali|change', caseSensitive: false);
   static final RegExp _totalWeak =
       RegExp(r'\b(?:total|jumlah|tagihan|amount)\b', caseSensitive: false);
   static final RegExp _totalWeakExclude = RegExp(
-    r'sub\s*-?\s*total|kembali|change|diskon|discount|hemat',
+    r'sub\.?\s*-?\s*t[a-z]{1,4}|kembali|change|chande|diskon|discount|hemat',
     caseSensitive: false,
   );
   static final RegExp _fallbackExclude = RegExp(
-    r'\b(?:tunai|cash|kembali|kembalian|change|bayar|debit|kredit|card|kartu|qris|ppn|pajak|tax|diskon|discount|npwp|telp|telepon|tel|hp|nomor|no|tgl|tanggal|jam|kasir|cashier|member|poin|point|saldo)\b',
+    r'\b(?:tunai|cash|kembali|kembalian|change[ds]?|chande|bayar|debit|kredit|card|kartu|qris|ppn|pajak|tax|diskon|discount|npwp|telp|telepon|tel|hp|nomor|no|tgl|tanggal|jam|kasir|cashier|member|poin|point|saldo)\b',
+    caseSensitive: false,
+  );
+
+  /// Nomor NPWP ("01.336.238.9-054.000"), juga bila OCR salah baca "NPWP".
+  static final RegExp _npwpNumber =
+      RegExp(r'\d{1,2}\.?\d{3}\.?\d{3}\.\d-\d{3}\.\d{3}');
+
+  /// Baris layanan konsumen/kritik-saran: angkanya nomor telepon, bukan harga.
+  static final RegExp _hotlineLine = RegExp(
+    r'\b(?:kritik|saran|sms|wa|whatsapp|layanan|konsumen|hubungi|pengaduan|call|kontak)\b',
     caseSensitive: false,
   );
 
@@ -464,11 +474,39 @@ class ParsingService {
   );
 
   static final RegExp _totalBoundary = RegExp(
-    r'\b(?:sub\s*-?\s*total|total|jumlah)\b',
+    r'\b(?:sub\.?\s*-?\s*t[a-z]{1,4}|total|jumlah)\b',
     caseSensitive: false,
   );
+  /// Subtotal per kelompok ("** BEVERAGE 64,000", "FOOD 1,213,000"), bukan barang.
+  static final RegExp _categoryTotalLine = RegExp(
+    r'^[\W_]*(?:food|beverages?|others?|makanan|minuman|lain[- ]?lain)\W+[\d.,]+$',
+    caseSensitive: false,
+  );
+
   static final RegExp _itemExclude = RegExp(
-    r'\b(?:sub\s*-?\s*total|total|jumlah|tunai|cash|kembali|kembalian|change|ppn|pajak|tax|diskon|discount|disc|potongan|promo|voucher|pembulatan|rounding|bonus|cashback|bayar|kasir|cashier|tanggal|tgl|jam|struk|terima\s*kasih|npwp|member|poin|point|debit|kredit|qris|telp|telepon|alamat|invoice|faktur|harga|hemat|saving|no|nomor|pb\s*-?\s*1|service|svc|vat|gst|tip|items?|info|table|meja|purpose|pax|server|waiter|guest|customer|pelanggan|dine\s*in|take\s*-?\s*away|takeaway|netto)\b|www|http|@',
+    r'\b(?:sub\.?\s*-?\s*t[a-z]{1,4}|total|jumlah|net\s*sales|tunai|cash|kembali|kembalian|change[ds]?|chande|ppn|pajak|tax|diskon|discount|disc|potongan|promo|voucher|pembulatan|rounding|bonus|cashback|bayar|kasir|cashier|tanggal|tgl|jam|struk|terima\s*kasih|npwp|member|poin|point|debit|kredit|qris|telp|telepon|alamat|invoice|faktur|harga|hemat|saving|no|nomor|pb\s*-?\s*1|service|svc|vat|gst|tip|items?|info|table|meja|purpose|pax|server|waiter|guest|customer|pelanggan|dine\s*in|take\s*-?\s*away|takeaway|netto)\b|www|http|@',
+    caseSensitive: false,
+  );
+
+  /// "Jawa Timur 65148" / "Malang 65145": nama wilayah diikuti kode pos, bukan
+  /// barang berharga Rp65.148.
+  bool _isPlaceWithPostal(String line) {
+    final RegExpMatch? m =
+        RegExp(r'^(.*?)[\s,]+(\d{5})$').firstMatch(line.trim());
+    if (m == null) return false;
+    final String place = (m.group(1) ?? '').toLowerCase().trim();
+    if (place.length < 3 || RegExp(r'\d').hasMatch(place)) return false;
+    bool known(List<String> names) => names.any((String n) {
+          final String k = n.toLowerCase();
+          return place == k || place.endsWith(' $k') || place.endsWith(',$k');
+        });
+    return known(IndonesianPlaces.provinces) || known(IndonesianPlaces.cities);
+  }
+
+  /// Baris slip pembayaran e-wallet ("Tagihan : 200.000", "No. Referensi")
+  /// yang tercetak di atas struk Indomaret; bukan barang belanja.
+  static final RegExp _slipLine = RegExp(
+    r'\b(?:tagihan|referensi|merchant|biller|deskripsi|(?:slip|kode)\s*pembayaran)\b',
     caseSensitive: false,
   );
 
@@ -492,9 +530,34 @@ class ParsingService {
   // --------------------------------------------------------------- publik
 
   /// Mengurai teks mentah OCR menjadi data transaksi terstruktur.
+  /// Dua angka 3 digit berurutan ("260 200"): ribuan yang terpisah spasi
+  /// ("260.200") atau dua kolom (harga satuan dan total) yang berdampingan.
+  static final RegExp _ambiguousPair =
+      RegExp(r'(?<![\d.,])\d{3} \d{3}(?![\d.,])');
+
   ParsedReceiptData parse(String rawText) {
+    final ParsedReceiptData joined = _parse(rawText, joinThousands: true);
+    // Spasi ganda antar-kolom tidak boleh menyembunyikan pasangan angka.
+    if (!_ambiguousPair.hasMatch(rawText.replaceAll(RegExp(r'[ 	]+'), ' '))) {
+      return joined;
+    }
+
+    // Tafsir kedua: tiap angka berdiri sendiri. Dipilih bila jumlah harga
+    // barangnya lebih cocok dengan total struk.
+    final ParsedReceiptData split = _parse(rawText, joinThousands: false);
+    final double? total = joined.totalAmount;
+    if (total == null || split.items.isEmpty) return joined;
+    double gap(ParsedReceiptData r) =>
+        (r.items.fold<double>(0, (double s, ParsedItem i) => s + i.totalPrice) -
+                total)
+            .abs();
+    return gap(split) < gap(joined) ? split : joined;
+  }
+
+  ParsedReceiptData _parse(String rawText, {required bool joinThousands}) {
     final List<TextCorrection> corrections = <TextCorrection>[];
-    final List<String> lines = _splitLines(rawText, corrections);
+    final List<String> lines =
+        _splitLines(rawText, corrections, joinThousands: joinThousands);
     if (lines.isEmpty) {
       return const ParsedReceiptData(status: ParsingStatus.failed);
     }
@@ -507,8 +570,18 @@ class ParsingService {
     // Subtotal, pajak, pembulatan, dan grand total saling diperiksa; angka
     // total yang rusak dipulihkan dari hitungan (mis. "4.00" -> 41.000).
     final _Summary summary = _extractSummary(lines);
-    final double? keywordTotal = summary.payable ?? _extractKeywordTotal(lines);
-    final double? total = keywordTotal ?? _fallbackTotal(lines);
+    double? keywordTotal = summary.payable ?? _extractKeywordTotal(lines);
+    // Struk tanpa baris "Total" yang terbaca tetapi punya subtotal (mis.
+    // "Sub Tofal 156000"): subtotal dipakai sebagai total.
+    final double? onlySubtotal = summary.subtotal;
+    if (keywordTotal == null &&
+        onlySubtotal != null &&
+        onlySubtotal >= _minAmount &&
+        summary.tax == null &&
+        summary.service == null) {
+      keywordTotal = onlySubtotal;
+    }
+    double? total = keywordTotal ?? _fallbackTotal(lines);
     final double? itemsTarget = summary.itemsTarget;
     final int? itemsCount = _extractItemsCount(lines);
 
@@ -530,11 +603,26 @@ class ParsingService {
     // Jumlah barang yang hilang dipulihkan dari baris "4 items".
     items = _inferQuantities(items, itemsCount);
 
+    // Total yang rusak dibaca ("TOTAL 5< ,000", "03,000") dipulihkan dari
+    // jumlah barang yang cocok dengan uang yang dibayar dikurangi kembalian.
+    if (itemsTarget == null && summary.tax == null && items.isNotEmpty) {
+      final double sum =
+          items.fold<double>(0, (double s, ParsedItem i) => s + i.totalPrice);
+      final double? paid = _paidAmount(lines);
+      final bool paidMatches =
+          paid != null && sum > 0 && (paid - sum).abs() <= 1;
+      if (paidMatches && (total == null || (total - sum).abs() > 1)) {
+        total = sum;
+        keywordTotal = sum;
+      }
+    }
+
     // Satu barang tidak mungkin lebih mahal dari total belanja. Baris seperti
     // itu hampir pasti salah baca (kode pos, nomor telepon, nomor transaksi).
-    if (keywordTotal != null && keywordTotal > 0) {
+    final double? cap = keywordTotal;
+    if (cap != null && cap > 0) {
       items = items
-          .where((ParsedItem item) => item.totalPrice <= keywordTotal * 1.01)
+          .where((ParsedItem item) => item.totalPrice <= cap * 1.01)
           .toList();
     }
 
@@ -681,6 +769,42 @@ class ParsingService {
     return s;
   }
 
+  static final RegExp _tenderLine = RegExp(
+      r'\b(?:tunai|cash|card|debit|kredit|credit|qris|bayar|visa|master)\b',
+      caseSensitive: false);
+  static final RegExp _changeLine = RegExp(
+      r'\b(?:kembali|kembalian|change|chande|chanqe)\b',
+      caseSensitive: false);
+
+  /// Uang yang benar-benar dibayar: yang diserahkan dikurangi kembalian.
+  /// Null bila tidak bisa ditentukan dengan pasti.
+  double? _paidAmount(List<String> lines) {
+    double? tendered;
+    double? change;
+    bool hasChangeLine = false;
+    bool cardOnly = true;
+    for (int i = 0; i < lines.length; i++) {
+      final String line = lines[i];
+      if (RegExp(r'total|sub', caseSensitive: false).hasMatch(line)) continue;
+      if (_changeLine.hasMatch(line)) {
+        hasChangeLine = true;
+        change = _lastAmountInLine(line);
+      } else if (_tenderLine.hasMatch(line)) {
+        final double? a = _lastAmountInLine(line);
+        if (a != null && a > 0) {
+          tendered ??= a;
+          if (RegExp(r'tunai|cash', caseSensitive: false).hasMatch(line)) {
+            cardOnly = false;
+          }
+        }
+      }
+    }
+    if (tendered == null) return null;
+    if (!hasChangeLine && !cardOnly) return null;
+    final double paid = tendered - (change ?? 0);
+    return paid > 0 ? paid : null;
+  }
+
   String _taxLabel(String line) {
     final String lower = line.toLowerCase();
     if (RegExp(r'pb\s*-?\s*1').hasMatch(lower)) return 'PB1';
@@ -741,9 +865,24 @@ class ParsingService {
     final int limit = lines.length < _merchantSearchLimit
         ? lines.length
         : _merchantSearchLimit;
+    // Nama toko ada di kepala struk, sebelum baris barang/total pertama.
+    // Tanpa batas ini, kata di kaki struk ("Cash", "1 Items") salah diambil
+    // sebagai nama toko dan barang di atasnya terlewat.
+    int stop = limit;
+    for (int i = 0; i < limit; i++) {
+      if (_endsWithPrice.hasMatch(lines[i]) ||
+          _totalBoundary.hasMatch(lines[i])) {
+        stop = i;
+        break;
+      }
+    }
     final List<int> candidates = <int>[
-      for (int i = 0; i < limit; i++)
-        if (_isMerchantCandidate(lines[i])) i,
+      for (int i = 0; i < stop; i++)
+        if (_isMerchantCandidate(lines[i]) &&
+            !(i + 1 < lines.length &&
+                _isAmountOnlyLine(lines[i + 1]) &&
+                _dateFromLine(lines[i + 1]) == null))
+          i,
     ];
     if (candidates.isEmpty) return const _MerchantInfo(-1);
 
@@ -900,15 +1039,28 @@ class ParsingService {
       caseSensitive: false);
   static final RegExp _smallInt = RegExp(r'^\d{1,2}$');
 
-  List<String> _splitLines(String rawText, List<TextCorrection> corrections) {
+  List<String> _splitLines(String rawText, List<TextCorrection> corrections,
+      {bool joinThousands = true}) {
     const OcrTextCorrector corrector = OcrTextCorrector();
     return rawText
         .split(RegExp(r'\r?\n'))
         .map((String l) {
-          final String cleaned = _joinSpacedThousands(_fixDigitLookalikes(l
+          final String fixed = _fixDigitLookalikes(l
+              .replaceAll(RegExp('[\u2010-\u2015\u2212]'), '-')
               .replaceAll(_leaders, ' ')
               .replaceAll(RegExp(r'\s+'), ' ')
-              .trim()));
+              .replaceAll(RegExp(r'(?<=\d) +(?=[.,]\d{3}(?!\d))'), '')
+              .replaceAll(RegExp('[\u2022\u00B7\u25CF]'), ' ')
+              .replaceAll(RegExp('[\u201E\u201A]'), ',')
+              .replaceAllMapped(RegExp(r'(?<=\d)[.,][.,](?=\d{3}(?!\d))'),
+                  (Match m) => ',')
+              .replaceAllMapped(RegExp(r'(?<=\d):(?=\d{3}(?!\d))'),
+                  (Match m) => '.')
+              .replaceAll(RegExp(r'(?<=[.,]\d{3}) +[A-Za-z]{2,4}$'), '')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim());
+          final String cleaned =
+              joinThousands ? _joinSpacedThousands(fixed) : fixed;
           // Perbaiki kata kunci/kota/jalan yang hurufnya hilang atau tertukar,
           // dan "Ly 1" (kerusakan dari "Lv 1") sebelum dicocokkan ke pola.
           return corrector
@@ -932,17 +1084,45 @@ class ParsingService {
       _splitAfterSeparator,
       (Match m) => '${m.group(1)}${m.group(2)}${m.group(3)}',
     );
-    return line.replaceAllMapped(
-      _spacedThousands,
-      (Match m) => '${m.group(1)}${(m.group(2) ?? '').replaceAll(' ', '')}',
-    );
+    return line.replaceAllMapped(_spacedThousands, (Match m) {
+      final String whole = m.group(0) ?? '';
+      final List<double> v =
+          whole.split(' ').map((String t) => double.tryParse(t) ?? 0).toList();
+      // "1 200 200" / "2 200 400": jumlah x harga satuan = total, bukan satu
+      // angka ribuan yang terpisah spasi.
+      if (v.length >= 3) {
+        final double a = v[v.length - 3];
+        final double b = v[v.length - 2];
+        final double c = v[v.length - 1];
+        if (a > 0 && a <= 99 && (a * b - c).abs() <= c * 0.02 + 1) {
+          return whole;
+        }
+      }
+      return '${m.group(1)}${(m.group(2) ?? '').replaceAll(' ', '')}';
+    });
   }
 
   /// OCR sering salah membaca angka 0 sebagai huruf "o" dan angka 1 sebagai "l"/"I"
   /// (mis. "500.00o", "2.OOO", "Xl"). Pada token yang jelas berupa angka,
   /// huruf yang mirip angka dikembalikan.
   String _fixDigitLookalikes(String line) {
-    final String fixed = line.split(' ').map((String token) {
+    final List<String> tokens = line.split(' ');
+    final String fixed = tokens.asMap().entries.map((MapEntry<int, String> e) {
+      final String token = e.value;
+      // Ribuan yang terpisah spasi dan awalnya salah baca: "l3 000" -> "13 000",
+      // "l2 000" -> "12 000" (satu angka asli + satu huruf mirip angka, diikuti
+      // tepat tiga angka).
+      if (e.key + 1 < tokens.length &&
+          RegExp(r'^[OoIlSB\d]{2,3}$').hasMatch(token) &&
+          RegExp(r'[OoIlSB]').hasMatch(token) &&
+          RegExp(r'\d').hasMatch(token) &&
+          RegExp(r'^[\dOo]{3}$').hasMatch(tokens[e.key + 1])) {
+        return token
+            .replaceAll(RegExp(r'[Oo]'), '0')
+            .replaceAll(RegExp(r'[Il]'), '1')
+            .replaceAll('S', '5')
+            .replaceAll('B', '8');
+      }
       final int digits = RegExp(r'\d').allMatches(token).length;
       final bool hasSeparator = token.contains('.') || token.contains(',');
       if (token.length >= 3 &&
@@ -984,8 +1164,30 @@ class ParsingService {
     for (final (RegExp pattern, String name) in _knownChains) {
       if (pattern.hasMatch(head)) return name;
     }
+    // Logo/nama toko sering tidak terbaca; petunjuk lain di seluruh struk
+    // (kantor pusat, nomor layanan konsumen, situs) tetap menunjukkan toknya.
+    final String all = lines.join(' ');
+    for (final (RegExp pattern, String name) in _chainClues) {
+      if (pattern.hasMatch(all)) return name;
+    }
     return null;
   }
+
+  static final List<(RegExp, String)> _chainClues = <(RegExp, String)>[
+    (
+      RegExp(r'alfa\s*to[uw]er|alam\s*sutera|1500\s?959|alfagift|alfamart',
+          caseSensitive: false),
+      'Alfamart',
+    ),
+    (
+      RegExp(r'klik\s*indomaret|indomaret\.co\.id|1500\s?280|indomarco',
+          caseSensitive: false),
+      'Indomaret',
+    ),
+  ];
+
+  static final RegExp _endsWithPrice =
+      RegExp(r'[A-Za-z)].*\s(?:\d{1,3}(?:[.,]\d{3})+|\d{1,2}\s\d{4,7})\s*$');
 
   bool _isMerchantCandidate(String line) {
     if (line.length > 45) return false;
@@ -993,6 +1195,9 @@ class ParsingService {
     if (_longDigits.hasMatch(line) || _phoneLike.hasMatch(line)) return false;
     if (line.contains('@') || line.toLowerCase().contains('.com')) return false;
     if (_dateFromLine(line) != null) return false;
+    // Baris barang yang berakhir dengan harga ("SINGLE SCOOP 16.000") bukan
+    // nama toko: struk yang dipotong tanpa kop dimulai langsung dari barang.
+    if (_endsWithPrice.hasMatch(line)) return false;
 
     final int letters = RegExp(r'[A-Za-z]').allMatches(line).length;
     final int visible = line.replaceAll(' ', '').length;
@@ -1037,24 +1242,60 @@ class ParsingService {
     return null;
   }
 
-  DateTime? _dateFromLine(String line) {
+  /// Versi aplikasi kasir pada kaki struk Alfamart ("V.2026.9.2").
+  static final RegExp _softwareVersion =
+      RegExp(r'\b[VUvu]\.?\s?\d{4}\.\d{1,2}\.\d{1,2}\b', caseSensitive: false);
+
+  /// Tanggal bergaya "03.l2.26" / "O5-12-2026": huruf yang mirip angka di
+  /// dalam pola tanggal dikembalikan menjadi angka.
+  static final RegExp _garbledDate = RegExp(
+      r'(?<![A-Za-z\d])([\dOoIlSB]{1,4})([/\-.])([\dOoIlSB]{1,2})([/\-.])([\dOoIlSB]{2,4})(?![A-Za-z\d])');
+
+  String _fixDateLookalikes(String line) {
+    return line.replaceAllMapped(_garbledDate, (Match m) {
+      final String whole = m.group(0)!;
+      // Harus ada angka asli, dan setidaknya satu huruf yang perlu dipulihkan.
+      if (!RegExp(r'\d').hasMatch(whole) ||
+          !RegExp(r'[OoIlSB]').hasMatch(whole)) {
+        return whole;
+      }
+      String fix(String t) => t
+          .replaceAll(RegExp(r'[Oo]'), '0')
+          .replaceAll(RegExp(r'[Il]'), '1')
+          .replaceAll('S', '5')
+          .replaceAll('B', '8');
+      return '${fix(m.group(1)!)}${m.group(2)}${fix(m.group(3)!)}'
+          '${m.group(4)}${fix(m.group(5)!)}';
+    });
+  }
+
+  DateTime? _dateFromLine(String rawLine) {
+    final String line =
+        _fixDateLookalikes(rawLine).replaceAll(_softwareVersion, ' ');
+    // Bila satu baris memuat beberapa pola tanggal, yang paling kiri dipakai:
+    // tanggal transaksi tercetak sebelum nomor versi atau kode lain.
+    int bestAt = -1;
+    DateTime? best;
+    void consider(int at, DateTime? date) {
+      if (date == null) return;
+      if (best == null || at < bestAt) {
+        best = date;
+        bestAt = at;
+      }
+    }
+
     for (final RegExpMatch m in _dateIso.allMatches(line)) {
-      final DateTime? date =
-          _buildDate(_group(m, 1), _group(m, 2), _group(m, 3));
-      if (date != null) return date;
+      consider(m.start, _buildDate(_group(m, 1), _group(m, 2), _group(m, 3)));
     }
     for (final RegExpMatch m in _dateDmy.allMatches(line)) {
-      final DateTime? date =
-          _buildDayFirst(_group(m, 1), _group(m, 2), _group(m, 3));
-      if (date != null) return date;
+      consider(
+          m.start, _buildDayFirst(_group(m, 1), _group(m, 2), _group(m, 3)));
     }
     for (final RegExpMatch m in _dateMonthName.allMatches(line)) {
       final String key = (m.group(2) ?? '').toLowerCase();
-      final int? month = _months[key];
-      final DateTime? date = _buildDate(_group(m, 3), month, _group(m, 1));
-      if (date != null) return date;
+      consider(m.start, _buildDate(_group(m, 3), _months[key], _group(m, 1)));
     }
-    return null;
+    return best;
   }
 
   int? _group(RegExpMatch match, int index) =>
@@ -1126,8 +1367,12 @@ class ParsingService {
     for (final String line in lines) {
       if (_fallbackExclude.hasMatch(line)) continue;
       if (RegExp(r'\d{8,}').hasMatch(line)) continue;
+      if (_hotlineLine.hasMatch(line) || _npwpNumber.hasMatch(line)) continue;
       if (_dateFromLine(line) != null) continue;
-      final double? amount = _lastAmountInLine(line);
+      // Angka polos 6 digit atau lebih (nomor layanan, kode) bukan harga.
+      final String noBare =
+          line.replaceAll(RegExp(r'(?<![\d.,])\d{6,}(?![\d.,])'), ' ');
+      final double? amount = _lastAmountInLine(noBare);
       if (amount == null) continue;
       if (best == null || amount > best) best = amount;
     }
@@ -1245,6 +1490,9 @@ class ParsingService {
       }
 
       if (_itemExclude.hasMatch(line) ||
+          _categoryTotalLine.hasMatch(line) ||
+          _slipLine.hasMatch(line) ||
+          _isPlaceWithPostal(line) ||
           _addressLike.hasMatch(line) ||
           _postalCodeEnd.hasMatch(line) ||
           (i < headerEnd && _postalCodeLoose.hasMatch(line)) ||
@@ -1286,7 +1534,8 @@ class ParsingService {
   ParsedItem? _singleItemFallback(
       List<String> lines, int startIndex, double total) {
     for (int i = startIndex; i < lines.length; i++) {
-      final String line = lines[i];
+      // "Cuka Apel Tetes 1": jumlah kecil di ujung nama tidak membatalkan baris.
+      final String line = lines[i].replaceAll(RegExp(r'\s+\d{1,2}$'), '');
       if (_isTotalBoundary(lines, i)) break;
       if (_itemExclude.hasMatch(line) ||
           _addressLike.hasMatch(line) ||
@@ -1325,7 +1574,11 @@ class ParsingService {
   /// "PPG 500.000 X1 500.000" -> nama "PPG", angka [500.000, 1, 500.000] (ada penanda x).
   _Tail _splitTail(String rawLine) {
     String line = _normalizeLine(rawLine);
-    final String stripped = line.replaceFirst(_trailingFlag, '');
+    // "MINYAK GORENG 2 L": huruf terakhir adalah satuan ukuran, bukan penanda
+    // pajak; dibuang hanya bila bukan didahului angka kecil.
+    final bool sizeLetter = RegExp(r'(?:^|\s)\d{1,3}\s+[LlGg]$').hasMatch(line);
+    final String stripped =
+        sizeLetter ? line : line.replaceFirst(_trailingFlag, '');
     if (RegExp(r'[\d.,]$').hasMatch(stripped)) line = stripped;
 
     final List<String> tokens = line.split(' ');
@@ -1588,7 +1841,9 @@ class ParsingService {
         .replaceAll(RegExp(r'[^A-Za-z0-9]+$'), '')
         .trim();
 
-    if (_letters(name) < 3) return null;
-    return name.length > 60 ? name.substring(0, 60).trim() : name;
+    final String balanced =
+        name.contains('(') && !name.contains(')') ? '$name)' : name;
+    if (_letters(balanced) < 3) return null;
+    return balanced.length > 60 ? balanced.substring(0, 60).trim() : balanced;
   }
 }

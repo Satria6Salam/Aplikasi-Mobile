@@ -41,11 +41,15 @@ import 'services/image_storage_service.dart';
 import 'services/ml_service.dart';
 import 'services/notification_service.dart';
 import 'services/ocr_service.dart';
+import 'services/ocr_space_client.dart';
 import 'services/parsing_service.dart';
 import 'services/recurring_service.dart';
 import 'services/reminder_coordinator.dart';
 import 'services/correction_memory.dart';
 import 'services/monthly_report.dart';
+import 'services/nearby_store_service.dart';
+import 'services/tomtom_places_client.dart';
+import 'services/price_search_service.dart';
 import 'services/spending_alert_service.dart';
 import 'viewmodels/auth_viewmodel.dart';
 import 'viewmodels/budget_viewmodel.dart';
@@ -62,12 +66,16 @@ import 'viewmodels/scan_viewmodel.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _step('main() dimulai');
 
   // Data format tanggal Indonesia (contoh: 24 September 2026).
   await initializeDateFormatting('id_ID');
+  _step('format tanggal siap');
 
   // Membuka (dan membuat, jika belum ada) basis data lokal SQLite.
+  _step('membuka database...');
   await AppDatabase.instance.database;
+  _step('database terbuka');
 
   // Repository.
   final UserRepository userRepository = UserRepository();
@@ -89,14 +97,18 @@ Future<void> main() async {
 
   // Seed akun demo (hanya mode debug) agar bisa langsung login.
   if (kDebugMode) {
+    _step('seed akun demo...');
     await _seedDemoUsers(userRepository);
+    _step('seed akun demo selesai');
   }
 
   // Ikon dan warna kustom kategori dimuat sebelum tampilan pertama.
   CategoryPalette.applyTo(await categoryRepository.getAll());
+  _step('palet kategori dimuat');
 
   // Service (OCR, parsing, ML, penyimpanan gambar).
-  final OcrService ocrService = OcrService();
+  // OCR.space API (online) dengan ML Kit sebagai cadangan offline.
+  final OcrService ocrService = OcrService(cloud: OcrSpaceClient());
   const ParsingService parsingService = ParsingService();
   final MlService mlService = MlService();
   final ImageStorageService imageStorageService = ImageStorageService();
@@ -161,7 +173,9 @@ Future<void> main() async {
     sessionRepository: sessionRepository,
   );
   // Cek sesi sebelum UI tampil, agar router langsung ke Dasbor atau Login.
+  _step('cek sesi...');
   await authViewModel.checkSession();
+  _step('cek sesi selesai');
 
   final DashboardViewModel dashboardViewModel = DashboardViewModel(
     authViewModel: authViewModel,
@@ -185,7 +199,8 @@ Future<void> main() async {
     imagePickerService: imagePickerService,
     imageEnhancementService: imageEnhancementService,
     shoppingPlanService: shoppingPlanService,
-    storeLocationService: storeLocationService,
+    // Lokasi dari alamat struk dimatikan (tidak akurat); lokasi toko kini
+    // lewat menu Toko Terdekat.
     qrisPendingRepository: qrisPendingRepository,
     correctionMemory: CorrectionMemory(),
     onTransactionSaved: () {
@@ -262,6 +277,7 @@ Future<void> main() async {
     );
   }
 
+  _step('atur orientasi layar...');
   await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
     DeviceOrientation.portraitUp,
   ]);
@@ -289,6 +305,7 @@ Future<void> main() async {
     ));
   }
 
+  _step('memanggil runApp');
   runApp(
     MultiProvider(
       providers: [
@@ -309,6 +326,13 @@ Future<void> main() async {
         Provider<ImageFormatService>.value(value: imageFormatService),
         Provider<ImagePickerService>.value(value: imagePickerService),
         Provider<StoreLocationService>.value(value: storeLocationService),
+        // Toko terdekat dari GPS: TomTom Search API (kunci gratis lewat
+        // --dart-define=TOMTOM_API_KEY), cadangan Overpass/OpenStreetMap.
+        Provider<NearbyStoreService>.value(
+            value: NearbyStoreService(tomtom: TomTomPlacesClient())),
+        // Perbandingan harga barang: SerpApi Google Shopping (kunci gratis
+        // lewat --dart-define=SERPAPI_API_KEY).
+        Provider<PriceSearchService?>.value(value: PriceSearchService()),
         Provider<IncomeRepository>.value(value: incomeRepository),
         Provider<SavingsRepository>.value(value: savingsRepository),
         Provider<IncomeService>.value(value: incomeService),
@@ -400,5 +424,13 @@ Future<void> _seedDemoUsers(UserRepository repo) async {
     if (await repo.getByEmail(email) == null) {
       await repo.register(name: name, email: email, password: password);
     }
+  }
+}
+
+/// Log waktu startup per langkah (hanya mode debug) untuk melacak macet.
+final Stopwatch _startupWatch = Stopwatch()..start();
+void _step(String label) {
+  if (kDebugMode) {
+    debugPrint('[Startup +${_startupWatch.elapsedMilliseconds}ms] $label');
   }
 }

@@ -260,16 +260,21 @@ class MonthlyReportPdf {
           pw.Expanded(child: _box(boxes[i].$1, boxes[i].$2, boxes[i].$3)),
         ],
       ]),
-      if (f.income > 0 || f.saved != 0) ...<pw.Widget>[
+      if (f.income > 0 || f.saved != 0 || f.opening != 0) ...<pw.Widget>[
         pw.SizedBox(height: 8),
+        // Jalur saldo: saldo bulan lalu + pemasukan - pengeluaran - tabungan.
         pw.Row(children: <pw.Widget>[
-          pw.Expanded(child: _box('Pemasukan', money(f.income), _greenDark)),
+          pw.Expanded(
+              child: _box('Saldo bulan lalu', money(f.opening),
+                  f.opening < -0.5 ? _red : _greenDark)),
           pw.SizedBox(width: 8),
-          pw.Expanded(child: _box('Ditabung', money(f.saved), _greenDark)),
+          pw.Expanded(child: _box('+ Pemasukan', money(f.income), _greenDark)),
+          pw.SizedBox(width: 8),
+          pw.Expanded(child: _box('- Ditabung', money(f.saved), _greenDark)),
           pw.SizedBox(width: 8),
           pw.Expanded(
-              child: _box('Sisa uang bebas', money(f.free),
-                  f.isDeficit ? _red : _greenDark)),
+              child: _box('= Saldo akhir', money(f.closing),
+                  f.isClosingNegative ? _red : _greenDark)),
         ]),
       ],
     ]);

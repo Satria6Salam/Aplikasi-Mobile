@@ -4,12 +4,15 @@ import 'dart:ui' show Rect;
 
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
+import 'ocr_space_client.dart';
+
 /// Hasil pembacaan teks dari satu gambar struk.
 class OcrResult {
   const OcrResult({
     required this.rawText,
     required this.lineCount,
     this.alternatives = const <String>[],
+    this.engine = OcrEngine.mlKit,
   });
 
   /// Teks mentah; satu baris struk = satu baris teks.
@@ -20,6 +23,9 @@ class OcrResult {
   /// bila angkanya lebih cocok daripada [rawText].
   final List<String> alternatives;
 
+  /// Mesin yang menghasilkan teks ini.
+  final OcrEngine engine;
+
   static const int _minAlphanumericCount = 10;
 
   /// Teks dianggap terbaca bila memuat cukup huruf/angka.
@@ -28,6 +34,18 @@ class OcrResult {
     final int count = RegExp(r'[A-Za-z0-9]').allMatches(rawText).length;
     return count >= _minAlphanumericCount;
   }
+}
+
+/// Mesin pembaca teks.
+enum OcrEngine {
+  /// OCR.space API (online).
+  ocrSpace('OCR.space API'),
+
+  /// Google ML Kit di perangkat (offline).
+  mlKit('ML Kit (offline)');
+
+  const OcrEngine(this.label);
+  final String label;
 }
 
 /// Kesalahan OCR dengan pesan yang aman ditampilkan ke pengguna.
@@ -40,13 +58,20 @@ class OcrException implements Exception {
   String toString() => message;
 }
 
-/// Layanan OCR on-device (Google ML Kit Text Recognition, sepenuhnya offline).
+/// Layanan OCR: OCR.space API lebih dulu (bila [cloud] diisi), lalu
+/// Google ML Kit di perangkat sebagai cadangan saat offline, kuota habis,
+/// atau hasil API tidak terbaca.
 class OcrService {
-  OcrService({TextRecognizer? recognizer})
+  OcrService({TextRecognizer? recognizer, OcrSpaceClient? cloud})
       : _recognizer =
-            recognizer ?? TextRecognizer(script: TextRecognitionScript.latin);
+            recognizer ?? TextRecognizer(script: TextRecognitionScript.latin),
+        _cloud = cloud;
 
   final TextRecognizer _recognizer;
+  final OcrSpaceClient? _cloud;
+
+  /// Alasan terakhir OCR.space tidak dipakai (null bila berhasil/tidak aktif).
+  String? lastCloudError;
 
   /// Membaca teks dari file gambar (hasil kamera atau galeri).
   Future<OcrResult> recognizeFromFile(String imagePath) async {
@@ -55,6 +80,44 @@ class OcrService {
       throw const OcrException('File gambar tidak ditemukan');
     }
 
+    final OcrSpaceClient? cloud = _cloud;
+    if (cloud != null) {
+      try {
+        final OcrResult result = resultFromFragments(
+          await cloud.recognize(imagePath),
+          engine: OcrEngine.ocrSpace,
+        );
+        if (result.isReadable) {
+          lastCloudError = null;
+          return result;
+        }
+        lastCloudError = 'Teks dari OCR.space tidak terbaca.';
+      } on OcrException catch (e) {
+        lastCloudError = e.message;
+      } catch (_) {
+        lastCloudError = 'OCR.space gagal dipakai.';
+      }
+    }
+    return _recognizeOnDevice(imagePath);
+  }
+
+  /// Menyusun potongan teks menjadi hasil OCR (baris struk + susunan datar).
+  static OcrResult resultFromFragments(
+    List<OcrFragment> fragments, {
+    OcrEngine engine = OcrEngine.mlKit,
+  }) {
+    final List<String> rows = buildReceiptRows(fragments);
+    final String flat = buildFlatReceiptRows(fragments).join('\n');
+    final String text = rows.join('\n');
+    return OcrResult(
+      rawText: text,
+      lineCount: rows.length,
+      alternatives: flat == text ? const <String>[] : <String>[flat],
+      engine: engine,
+    );
+  }
+
+  Future<OcrResult> _recognizeOnDevice(String imagePath) async {
     try {
       final InputImage inputImage = InputImage.fromFilePath(imagePath);
       final RecognizedText recognized =
@@ -63,14 +126,7 @@ class OcrService {
         for (final TextBlock block in recognized.blocks)
           for (final TextLine line in block.lines) OcrFragment.fromLine(line),
       ];
-      final List<String> rows = buildReceiptRows(fragments);
-      final String flat = buildFlatReceiptRows(fragments).join('\n');
-      final String text = rows.join('\n');
-      return OcrResult(
-        rawText: text,
-        lineCount: rows.length,
-        alternatives: flat == text ? const <String>[] : <String>[flat],
-      );
+      return resultFromFragments(fragments);
     } catch (_) {
       throw const OcrException(
         'Gagal membaca teks dari gambar. Silakan coba lagi.',

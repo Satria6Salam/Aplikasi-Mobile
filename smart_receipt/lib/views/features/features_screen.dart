@@ -125,6 +125,13 @@ List<FeatureSection> featureSections() => <FeatureSection>[
             route: AppRoutes.priceCompare,
           ),
           FeatureSpec(
+            icon: AppIcons.locate,
+            color: const Color(0xFF2563EB),
+            title: 'Toko Terdekat',
+            subtitle: 'Toko di sekitar posisi HP Anda',
+            route: AppRoutes.nearbyStores,
+          ),
+          FeatureSpec(
             icon: AppIcons.map,
             color: const Color(0xFFE11D48),
             title: 'Peta Toko',

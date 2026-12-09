@@ -26,7 +26,8 @@ void main() {
       expect(result.status, ParsingStatus.success);
     });
 
-    test('struk Indomaret buram: nama PT dan baris alamat tidak salah baca', () {
+    test('struk Indomaret buram: nama PT dan baris alamat tidak salah baca',
+        () {
       // Teks OCR asli dari foto struk yang kurang jelas.
       const String raw = 'PT INDOMARCO PFISMATAMA\n'
           '(GEDUNG MENARA Sndsmael\n'
@@ -117,7 +118,9 @@ void main() {
       expect(result.items.first.unitPrice, 3500);
     });
 
-    test('struk elektronik dengan format "nama / harga X1 total" dan OCR salah baca', () {
+    test(
+        'struk elektronik dengan format "nama / harga X1 total" dan OCR salah baca',
+        () {
       // Teks OCR apa adanya: angka 0 terbaca huruf "o" dan nama toko berhuruf campur.
       const String raw = 'sURYA ELEKTRONIK\n'
           'Jl. Veteran Utara No.248B\n'
@@ -188,7 +191,15 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['PPG', 'Pulse Sensor', 'Pointer', 'Arduino Uno R3', 'Kabel Jumper', 'Resistor 10K', 'Solder Listrik']);
+      expect(result.itemNames, <String>[
+        'PPG',
+        'Pulse Sensor',
+        'Pointer',
+        'Arduino Uno R3',
+        'Kabel Jumper',
+        'Resistor 10K',
+        'Solder Listrik'
+      ]);
       expect(result.totalAmount, 1286000);
     });
 
@@ -208,7 +219,15 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['Roti Tawar Sari Roti', 'Aqua 600ml', 'Indomie Goreng', 'Teh Pucuk Harum', 'SO Klin Lantai', 'Ultra Milk Coklat', 'Chitato Sapi']);
+      expect(result.itemNames, <String>[
+        'Roti Tawar Sari Roti',
+        'Aqua 600ml',
+        'Indomie Goreng',
+        'Teh Pucuk Harum',
+        'SO Klin Lantai',
+        'Ultra Milk Coklat',
+        'Chitato Sapi'
+      ]);
       expect(result.totalAmount, 68500);
     });
 
@@ -231,7 +250,14 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['Mie Sedaap Goreng', 'Gula Pasir 1kg', 'Minyak Goreng 2L', 'Telur Ayam', 'Sabun Lifebuoy', 'Kopi Kapal Api']);
+      expect(result.itemNames, <String>[
+        'Mie Sedaap Goreng',
+        'Gula Pasir 1kg',
+        'Minyak Goreng 2L',
+        'Telur Ayam',
+        'Sabun Lifebuoy',
+        'Kopi Kapal Api'
+      ]);
       expect(result.totalAmount, 92100);
     });
 
@@ -252,7 +278,13 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['Teh Botol Sosro', 'Nasi Goreng Spesial', 'ES Jeruk', 'Ayam Bakar', 'Sambal Terasi']);
+      expect(result.itemNames, <String>[
+        'Teh Botol Sosro',
+        'Nasi Goreng Spesial',
+        'ES Jeruk',
+        'Ayam Bakar',
+        'Sambal Terasi'
+      ]);
       expect(result.totalAmount, 55000);
     });
 
@@ -269,7 +301,14 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['Nasi Goreng', 'Es Teh', 'Ayam Goreng', 'Tempe Goreng', 'Kerupuk', 'Teh Hangat']);
+      expect(result.itemNames, <String>[
+        'Nasi Goreng',
+        'Es Teh',
+        'Ayam Goreng',
+        'Tempe Goreng',
+        'Kerupuk',
+        'Teh Hangat'
+      ]);
       expect(result.totalAmount, 88000);
     });
 
@@ -288,7 +327,8 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['Buku Tulis', 'Pulpen Pilot', 'Penghapus', 'Spidol']);
+      expect(result.itemNames,
+          <String>['Buku Tulis', 'Pulpen Pilot', 'Penghapus', 'Spidol']);
       expect(result.totalAmount, 40500);
     });
 
@@ -305,7 +345,12 @@ void main() {
 
       final ParsedReceiptData result = service.parse(raw);
 
-      expect(result.itemNames, <String>['Beras Ramos 5kg', 'Telur Ayam 1kg', 'Minyak Bimoli 2L', 'Susu UHT Coklat']);
+      expect(result.itemNames, <String>[
+        'Beras Ramos 5kg',
+        'Telur Ayam 1kg',
+        'Minyak Bimoli 2L',
+        'Susu UHT Coklat'
+      ]);
       expect(result.totalAmount, 200200);
     });
 
@@ -447,7 +492,8 @@ void main() {
 
     test('kata pertama dan frasa menentukan jenis barang atau jasa', () {
       expect(ml.classify('JAHIT CELANA').categoryName, 'Jasa & Layanan');
-      expect(ml.classify('CELANA JEANS PRIA').categoryName, 'Pakaian & Aksesori');
+      expect(
+          ml.classify('CELANA JEANS PRIA').categoryName, 'Pakaian & Aksesori');
       expect(ml.classify('SERVIS AC').categoryName, 'Jasa & Layanan');
       expect(ml.classify('CETAK FOTO').categoryName, 'Jasa & Layanan');
     });
@@ -476,7 +522,9 @@ void main() {
         'Kesehatan',
       );
       expect(
-        ml.classifyItem('Zzqx Wwvk', merchantName: 'SPBU Pertamina').categoryName,
+        ml
+            .classifyItem('Zzqx Wwvk', merchantName: 'SPBU Pertamina')
+            .categoryName,
         'Transportasi',
       );
       // Barang yang dikenali tidak dipengaruhi merchant.
@@ -489,7 +537,8 @@ void main() {
     test('model belajar dari koreksi pengguna', () {
       expect(ml.classify('kopi sachet').categoryName, 'Konsumsi');
 
-      ml.learn(<LabeledSample>[const LabeledSample('kopi sachet', 'Rumah Tangga')]);
+      ml.learn(
+          <LabeledSample>[const LabeledSample('kopi sachet', 'Rumah Tangga')]);
 
       expect(ml.classify('kopi sachet').categoryName, 'Rumah Tangga');
     });
