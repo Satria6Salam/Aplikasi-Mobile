@@ -205,25 +205,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final GoRouter router = GoRouter.of(context);
     final int total = scan.batchTotal;
-    while (scan.batchRemaining > 0) {
-      await scan.processNextInBatch();
-      if (!mounted) return;
-      if (scan.status == ScanStatus.ready) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(
-            content: Text(justSaved
-                ? 'Tersimpan. Struk ${scan.batchPosition} dari $total siap ditinjau.'
-                : 'Struk ${scan.batchPosition} dari $total siap ditinjau.'),
-          ));
-        router.pushReplacement(AppRoutes.preview);
-        return;
-      }
-      // Struk tidak terbaca: lanjut ke struk berikutnya.
-      messenger.showSnackBar(SnackBar(
-        content:
-            Text(scan.errorMessage ?? 'Satu struk tidak terbaca, dilewati.'),
-      ));
+    final bool hasNext = await scan.processNextReadableInBatch();
+    if (!mounted) return;
+    if (hasNext && scan.status == ScanStatus.ready) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(justSaved
+              ? 'Tersimpan. Struk ${scan.batchPosition} dari $total siap ditinjau.'
+              : 'Struk ${scan.batchPosition} dari $total siap ditinjau.'),
+        ));
+      router.pushReplacement(AppRoutes.preview);
+      return;
     }
     final int saved = scan.batchSaved;
     scan.cancel();

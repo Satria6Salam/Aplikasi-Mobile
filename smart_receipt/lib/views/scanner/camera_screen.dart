@@ -59,6 +59,15 @@ class _CameraScreenState extends State<CameraScreen> {
     if (scan.status == ScanStatus.ready) {
       _toPreview = true;
       context.pushReplacement(AppRoutes.preview);
+      return;
+    }
+    if (scan.inBatch) {
+      await scan.processNextReadableInBatch();
+      if (!mounted) return;
+      if (scan.status == ScanStatus.ready) {
+        _toPreview = true;
+        context.pushReplacement(AppRoutes.preview);
+      }
     }
   }
 

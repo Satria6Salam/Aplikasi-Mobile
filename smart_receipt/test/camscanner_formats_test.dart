@@ -197,6 +197,26 @@ void main() {
           reason: 'tidak ada lagi selisih Rp200 pada pratinjau');
     });
 
+    test('Alfamart OCR rusak: visc dan URIS SOUNDBOX bukan barang', () {
+      final ParsedReceiptData r = parser.parse(
+        'ALFAMART M. YAMIN MLG / 081294670519\n'
+        'AQUA AIR 600ML 3 4,100 12,300\n'
+        'visc. -600\n'
+        'KP BRANDING (M) T 206 200\n'
+        'Total Item 2 12,500\n'
+        'Total Disc. 600\n'
+        'Total Belanja 11,900\n'
+        'URIS SOUNDBOX 11,900\n'
+        'Kembalian 0',
+      );
+      expect(r.totalAmount, 11900);
+      expect(items(r).length, 2);
+      expect(items(r), <String, double>{
+        'Aqua Air 600ml': 11700,
+        'KP Branding (M)': 200,
+      });
+    });
+
     test('"32 000" tetap digabung bila jumlah barang cocok dengan total', () {
       final ParsedReceiptData r =
           parser.parse('TOKO\nMinyak Goreng 120 000\nTotal Belanja 120.000');
@@ -207,13 +227,31 @@ void main() {
 
   group('Klasifikasi barang minimarket', () {
     final MlService ml = MlService();
-    test('kantong plastik kasir masuk Rumah Tangga', () {
+    test('nama barang normal tetap menjadi kandidat', () {
+      expect(ml.isLikelyPurchaseItem('Aqua Air 600ml'), isTrue);
+      expect(ml.isLikelyPurchaseItem('KP Branding (M)'), isTrue);
+    });
+    test('teks ringkasan dan pembayaran tidak dianggap barang', () {
+      for (final String n in <String>[
+        'visc. -600',
+        'Disc. -600',
+        'URIS SOUNDBOX',
+        'Total Belanja 11.900',
+        'Kembalian 0',
+      ]) {
+        expect(ml.isLikelyPurchaseItem(n), isFalse, reason: n);
+        expect(
+            ml.classifyItem(n, merchantName: 'Alfamart').isConfident, isFalse,
+            reason: n);
+      }
+    });
+    test('kantong plastik kasir masuk Belanja', () {
       for (final String n in <String>[
         'KP Branding (M)',
         'KP BRANDING (S)',
         'Kantong Plastik'
       ]) {
-        expect(ml.classify(n).categoryName, 'Rumah Tangga', reason: n);
+        expect(ml.classify(n).categoryName, 'Belanja', reason: n);
       }
     });
     test('barang umum tetap benar', () {

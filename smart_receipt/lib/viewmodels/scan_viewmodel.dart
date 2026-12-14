@@ -279,6 +279,18 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
     return true;
   }
 
+  /// Maju ke struk berikutnya yang dapat dibaca. Struk yang gagal/OCR kosong
+  /// dilewati otomatis, terutama untuk memastikan struk pertama batch yang
+  /// gagal tidak menghentikan pemrosesan foto lainnya.
+  Future<bool> processNextReadableInBatch() async {
+    while (_batchQueue.isNotEmpty) {
+      await processNextInBatch();
+      if (_status == ScanStatus.ready) return true;
+    }
+    _endBatch();
+    return false;
+  }
+
   /// Melewati struk yang sedang ditampilkan tanpa menyimpannya.
   Future<bool> skipInBatch() async {
     _draft = null;

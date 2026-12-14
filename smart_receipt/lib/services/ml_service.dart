@@ -126,6 +126,49 @@ class MlService {
   static final RegExp _digitInsideWord = RegExp(r'([a-z])([013458])(?=[a-z])');
   static final RegExp _nonLetters = RegExp(r'[^a-z\s]');
   static final RegExp _spaces = RegExp(r'\s+');
+  static const Set<String> _nonPurchasePrefixes = <String>{
+    'total',
+    'subtotal',
+    'jumlah',
+    'tunai',
+    'cash',
+    'kembalian',
+    'kembali',
+    'disc',
+    'discount',
+    'diskon',
+    'dsc',
+    'visc',
+    'potongan',
+    'promo',
+    'voucher',
+    'ppn',
+    'pajak',
+    'tax',
+    'vat',
+    'gst',
+    'pembulatan',
+    'rounding',
+    'cashback',
+    'bayar',
+    'pembayaran',
+    'payment',
+    'qris',
+    'uris',
+    'soundbox',
+    'tanggal',
+    'tgl',
+    'jam',
+    'struk',
+    'npwp',
+    'kasir',
+    'cashier',
+    'telp',
+    'telepon',
+    'alamat',
+    'invoice',
+    'faktur',
+  };
 
   /// Contoh koreksi pengguna dihitung beberapa kali agar lebih berpengaruh.
   static const int _userSampleRepeat = 3;
@@ -581,9 +624,40 @@ class MlService {
 
   // ------------------------------------------------------------ prediksi
 
+  /// Menolak teks struk yang merupakan ringkasan atau instrumen pembayaran,
+  /// bukan nama barang yang dibeli. Perlindungan ini penting saat OCR salah
+  /// membaca awalan (mis. "visc" menjadi diskon atau "uris" pada QRIS).
+  bool isLikelyPurchaseItem(String text) {
+    final String trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    final String normalized =
+        trimmed.toLowerCase().replaceAll(RegExp(r'^[^a-z]+'), '');
+    final String first =
+        normalized.split(RegExp(r'[\s.]+')).first.replaceAll(RegExp(r'\W'), '');
+    if (_nonPurchasePrefixes.contains(first)) return false;
+    if (RegExp(r'^\d[\d.,+\-]*$').hasMatch(trimmed)) return false;
+    final int letterCount = trimmed.replaceAll(RegExp(r'[^a-zA-Z]'), '').length;
+    return letterCount >= 2;
+  }
+
   /// Memprediksi kategori pengeluaran dari teks (nama barang atau merchant).
   ClassificationOutput classify(String text) {
     if (!_isTrained) _train();
+
+    if (!isLikelyPurchaseItem(text)) {
+      final String preprocessed = text.toLowerCase().trim();
+      return ClassificationOutput(
+        inputText: text,
+        preprocessedText: preprocessed,
+        categoryName: fallbackCategory,
+        probability: 0,
+        isConfident: false,
+        probabilities: <String, double>{fallbackCategory: 1},
+        terms: const <TfidfTerm>[],
+        modelName: modelName,
+        modelVersion: modelVersion,
+      );
+    }
 
     final List<String> tokens = tokenize(text);
     final String preprocessed = tokens.join(' ');
@@ -658,6 +732,9 @@ class MlService {
   /// Klasifikasi satu barang. Bila tebakan barang kurang yakin, nama merchant
   /// (mis. "Apotek K24", "SPBU Pertamina") dipakai sebagai petunjuk tambahan.
   ClassificationOutput classifyItem(String itemName, {String? merchantName}) {
+    if (!isLikelyPurchaseItem(itemName)) {
+      return classify(itemName);
+    }
     final ClassificationOutput item = classify(itemName);
     if (item.isConfident) return item;
 

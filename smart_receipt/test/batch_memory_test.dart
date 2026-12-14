@@ -153,6 +153,29 @@ void main() {
       scan.cancel();
       expect(scan.inBatch, isFalse);
     });
+
+    test('struk pertama tidak terbaca otomatis lanjut ke struk berikutnya',
+        () async {
+      final FakeOcrService ocr = FakeOcrService(
+        resultsByPath: <String, OcrResult>{
+          '/1.jpg': const OcrResult(rawText: '', lineCount: 0),
+          '/2.jpg': ocrOf(struk2),
+        },
+      );
+      final ScanViewModel scan = await buildScan(
+        ocr: ocr,
+        txRepo: FakeTransactionRepository(),
+      );
+
+      await scan.startBatch(<String>['/1.jpg', '/2.jpg']);
+      expect(scan.status, ScanStatus.error);
+      expect(scan.inBatch, isTrue);
+
+      expect(await scan.processNextReadableInBatch(), isTrue);
+      expect(scan.status, ScanStatus.ready);
+      expect(scan.draft!.merchantName, 'Alfamart');
+      expect(scan.batchPosition, 2);
+    });
   });
 }
 

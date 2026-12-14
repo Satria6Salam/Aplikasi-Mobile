@@ -398,7 +398,7 @@ class ParsingService {
 
   /// Baris potongan harga yang melekat pada barang di atasnya.
   static final RegExp _discountLine = RegExp(
-    r'\b(?:disc|diskon|discount|potongan|promo|hemat|voucher)\b',
+    r'\b(?:disc|diskon|discount|discoun|dsc|dis|visc|potongan|promo|hemat|voucher)\b',
     caseSensitive: false,
   );
 
@@ -477,6 +477,7 @@ class ParsingService {
     r'\b(?:sub\.?\s*-?\s*t[a-z]{1,4}|total|jumlah)\b',
     caseSensitive: false,
   );
+
   /// Subtotal per kelompok ("** BEVERAGE 64,000", "FOOD 1,213,000"), bukan barang.
   static final RegExp _categoryTotalLine = RegExp(
     r'^[\W_]*(?:food|beverages?|others?|makanan|minuman|lain[- ]?lain)\W+[\d.,]+$',
@@ -484,7 +485,7 @@ class ParsingService {
   );
 
   static final RegExp _itemExclude = RegExp(
-    r'\b(?:sub\.?\s*-?\s*t[a-z]{1,4}|total|jumlah|net\s*sales|tunai|cash|kembali|kembalian|change[ds]?|chande|ppn|pajak|tax|diskon|discount|disc|potongan|promo|voucher|pembulatan|rounding|bonus|cashback|bayar|kasir|cashier|tanggal|tgl|jam|struk|terima\s*kasih|npwp|member|poin|point|debit|kredit|qris|telp|telepon|alamat|invoice|faktur|harga|hemat|saving|no|nomor|pb\s*-?\s*1|service|svc|vat|gst|tip|items?|info|table|meja|purpose|pax|server|waiter|guest|customer|pelanggan|dine\s*in|take\s*-?\s*away|takeaway|netto)\b|www|http|@',
+    r'\b(?:sub\.?\s*-?\s*t[a-z]{1,4}|total|jumlah|net\s*sales|tunai|cash|kembali|kembalian|change[ds]?|chande|ppn|pajak|tax|diskon|discount|d?iscount|disc|dsc|visc|potongan|promo|voucher|pembulatan|rounding|bonus|cashback|bayar|kasir|cashier|tanggal|tgl|jam|struk|terima\s*kasih|npwp|member|poin|point|debit|kredit|qris|uris\s*soundbox|soundbox|telp|telepon|alamat|invoice|faktur|harga|hemat|saving|no|nomor|pb\s*-?\s*1|service|svc|vat|gst|tip|items?|info|table|meja|purpose|pax|server|waiter|guest|customer|pelanggan|dine\s*in|take\s*-?\s*away|takeaway|netto)\b|www|http|@',
     caseSensitive: false,
   );
 
@@ -1052,10 +1053,10 @@ class ParsingService {
               .replaceAll(RegExp(r'(?<=\d) +(?=[.,]\d{3}(?!\d))'), '')
               .replaceAll(RegExp('[\u2022\u00B7\u25CF]'), ' ')
               .replaceAll(RegExp('[\u201E\u201A]'), ',')
-              .replaceAllMapped(RegExp(r'(?<=\d)[.,][.,](?=\d{3}(?!\d))'),
-                  (Match m) => ',')
-              .replaceAllMapped(RegExp(r'(?<=\d):(?=\d{3}(?!\d))'),
-                  (Match m) => '.')
+              .replaceAllMapped(
+                  RegExp(r'(?<=\d)[.,][.,](?=\d{3}(?!\d))'), (Match m) => ',')
+              .replaceAllMapped(
+                  RegExp(r'(?<=\d):(?=\d{3}(?!\d))'), (Match m) => '.')
               .replaceAll(RegExp(r'(?<=[.,]\d{3}) +[A-Za-z]{2,4}$'), '')
               .replaceAll(RegExp(r'\s+'), ' ')
               .trim());
@@ -1841,8 +1842,19 @@ class ParsingService {
         .replaceAll(RegExp(r'[^A-Za-z0-9]+$'), '')
         .trim();
 
+    String normalizedName = name;
+    final RegExpMatch? kpBranding = RegExp(
+      r'^KP\s+BRANDING\s*\(([SML])\)(?:\s+[A-Z])?$',
+      caseSensitive: false,
+    ).firstMatch(normalizedName);
+    if (kpBranding != null) {
+      normalizedName = 'KP Branding (${kpBranding.group(1)!.toUpperCase()})';
+    }
+
     final String balanced =
-        name.contains('(') && !name.contains(')') ? '$name)' : name;
+        normalizedName.contains('(') && !normalizedName.contains(')')
+            ? '$normalizedName)'
+            : normalizedName;
     if (_letters(balanced) < 3) return null;
     return balanced.length > 60 ? balanced.substring(0, 60).trim() : balanced;
   }
