@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_decorations.dart';
 import '../../core/theme/app_icons.dart';
@@ -27,7 +29,9 @@ class ManualEntryScreen extends StatefulWidget {
 
 class _ManualEntryScreenState extends State<ManualEntryScreen> {
   final TextEditingController _merchant = TextEditingController();
-  final TextEditingController _amount = TextEditingController();
+  final TextEditingController _itemName = TextEditingController();
+  final TextEditingController _quantity = TextEditingController();
+  final TextEditingController _unitPrice = TextEditingController();
   final TextEditingController _notes = TextEditingController();
   DateTime? _date = DateTime.now();
   int? _categoryId;
@@ -44,9 +48,19 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
   @override
   void dispose() {
     _merchant.dispose();
-    _amount.dispose();
+    _itemName.dispose();
+    _quantity.dispose();
+    _unitPrice.dispose();
     _notes.dispose();
     super.dispose();
+  }
+
+  double get _calculatedTotal {
+    final double quantity =
+        double.tryParse(_quantity.text.replaceAll('.', '')) ?? 0;
+    final double unitPrice =
+        double.tryParse(_unitPrice.text.replaceAll('.', '')) ?? 0;
+    return quantity * unitPrice;
   }
 
   Future<void> _save() async {
@@ -54,15 +68,66 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     final ManualEntryViewModel vm = context.read<ManualEntryViewModel>();
     final bool ok = await vm.save(
       merchant: _merchant.text,
-      amountText: _amount.text,
+      itemName: _itemName.text,
+      quantityText: _quantity.text,
+      unitPriceText: _unitPrice.text,
       date: _date ?? DateTime.now(),
       categoryId: _categoryId,
       notes: _notes.text,
       recurring: _recurring,
     );
     if (ok && mounted) {
+      final String itemName = _itemName.text.trim();
+      final String total = AppFormatters.rupiah(_calculatedTotal);
+      final String details = vm.successMessage ?? 'Data berhasil disimpan.';
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 6),
+            backgroundColor: AppColors.forest,
+            content: Row(
+              children: [
+                Icon(AppIcons.check, color: AppColors.lime),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Catatan berhasil disimpan',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$itemName • $total\n$details',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppColors.white,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            action: SnackBarAction(
+              label: 'RIWAYAT',
+              textColor: AppColors.lime,
+              onPressed: () => context.go(AppRoutes.history),
+            ),
+          ),
+        );
+      vm.clearMessages();
       _merchant.clear();
-      _amount.clear();
+      _itemName.clear();
+      _quantity.clear();
+      _unitPrice.clear();
       _notes.clear();
       setState(() {
         _recurring = false;
@@ -114,13 +179,42 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                   ),
                   const SizedBox(height: 12),
                   CustomTextField(
-                    label: 'Jumlah',
-                    controller: _amount,
+                    label: 'Nama barang',
+                    hint: 'Contoh: Kopi Susu',
+                    controller: _itemName,
+                    prefixIcon: AppIcons.receipt,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                  const SizedBox(height: 12),
+                  CustomTextField(
+                    label: 'Jumlah barang',
+                    hint: 'Contoh: 2',
+                    controller: _quantity,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  CustomTextField(
+                    label: 'Harga satuan',
+                    hint: 'Contoh: 15000',
+                    controller: _unitPrice,
                     prefixText: 'Rp ',
                     keyboardType: TextInputType.number,
                     inputFormatters: <TextInputFormatter>[
                       FilteringTextInputFormatter.digitsOnly,
                     ],
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      'Total: ${AppFormatters.rupiah(_calculatedTotal)}',
+                      style: textTheme.titleSmall,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   DateInputField(

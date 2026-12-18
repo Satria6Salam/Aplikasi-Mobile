@@ -17,13 +17,12 @@ import '../widgets/custom_button.dart';
 import '../widgets/custom_textfield.dart';
 import '../widgets/date_input_field.dart';
 import '../widgets/message_banner.dart';
-import '../widgets/store_map.dart';
 import 'qr_scanner_view.dart';
 
 /// Scan QRIS: arahkan kamera ke kode QRIS toko. Nama toko, kota, kategori
-/// (dari riwayat atau jenis usaha), lokasi, dan nominal (bila QRIS dinamis)
-/// terisi otomatis; QRIS statis meminta Anda mengetik nominal, atau mengisinya
-/// dari struk nanti.
+/// (dari riwayat atau jenis usaha), dan nominal (bila QRIS dinamis) terisi
+/// otomatis; QRIS statis meminta Anda mengetik nominal, atau mengisinya dari
+/// struk nanti.
 ///
 /// Aplikasi ini TIDAK membayar: pembayaran tetap lewat aplikasi dompet
 /// digital atau m-banking Anda. Di sini Anda hanya mencatatnya.
@@ -343,10 +342,6 @@ class _QrisFormState extends State<_QrisForm> {
             ],
             const SizedBox(height: AppSpacing.md),
 
-            // Lokasi toko.
-            _LocationBlock(vm: vm),
-            const SizedBox(height: AppSpacing.md),
-
             CustomTextField(
               label: 'Catatan (opsional)',
               hint: 'Tambahkan catatan',
@@ -409,62 +404,5 @@ class _Tag extends StatelessWidget {
       ),
       child: Text(text, style: Theme.of(context).textTheme.labelSmall),
     );
-  }
-}
-
-class _LocationBlock extends StatelessWidget {
-  const _LocationBlock({required this.vm});
-
-  final QrisViewModel vm;
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final StoreLocation? location = vm.location;
-
-    switch (vm.locationStatus) {
-      case QrisLocationStatus.idle:
-        return const SizedBox.shrink();
-      case QrisLocationStatus.searching:
-        return Row(
-          children: [
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text('Mencari lokasi toko...', style: textTheme.bodySmall),
-            ),
-          ],
-        );
-      case QrisLocationStatus.notFound:
-        return Text(
-          'Lokasi toko tidak ditemukan di peta. Ini tidak wajib; transaksi tetap bisa disimpan.',
-          style: textTheme.bodySmall,
-        );
-      case QrisLocationStatus.found:
-        if (location == null) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Lokasi toko', style: textTheme.labelLarge),
-            const SizedBox(height: 6),
-            StoreMapPreview(
-              point: location.point,
-              zoom: zoomForConfidence(location.confidence),
-              height: 130,
-            ),
-            if (location.displayName.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                ScanViewModel.shortAddress(location.displayName),
-                style: textTheme.bodySmall,
-              ),
-            ],
-          ],
-        );
-    }
   }
 }

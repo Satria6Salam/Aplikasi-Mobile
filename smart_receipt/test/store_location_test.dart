@@ -12,7 +12,6 @@ import 'package:smart_receipt/services/store_address_extractor.dart';
 import 'package:smart_receipt/services/store_location_service.dart';
 import 'package:smart_receipt/viewmodels/auth_viewmodel.dart';
 import 'package:smart_receipt/viewmodels/scan_viewmodel.dart';
-import 'package:smart_receipt/viewmodels/store_map_viewmodel.dart';
 
 import 'viewmodels_test.dart'
     show
@@ -567,39 +566,6 @@ void main() {
 
       expect(scan.draft!.location, same(urek));
       expect(scan.draft!.locationMessage, 'Izin lokasi ditolak.');
-    });
-  });
-
-  group('StoreMapViewModel', () {
-    TransactionModel tx(String merchant, double lat, double lng, double total) {
-      final DateTime now = DateTime(2026, 11, 1);
-      return TransactionModel(
-        userId: 1,
-        merchantName: merchant,
-        transactionDate: now,
-        totalAmount: total,
-        categoryId: 1,
-        createdAt: now,
-        updatedAt: now,
-        latitude: lat,
-        longitude: lng,
-      );
-    }
-
-    test('transaksi di toko yang sama digabung, cabang berbeda dipisah', () {
-      final List<StorePlace> places =
-          StoreMapViewModel.group(<TransactionModel>[
-        tx('Indomaret', -8.17810, 112.63550, 28000),
-        tx('Indomaret', -8.17812, 112.63555, 12000), // ±6 m: toko yang sama
-        tx('Indomaret', -8.20000, 112.60000, 5000), // cabang lain
-        tx('Alfamart', -8.17810, 112.63550, 50000),
-      ]);
-
-      expect(places, hasLength(3));
-      expect(places.first.merchantName, 'Alfamart');
-      final StorePlace urek = places.firstWhere(
-          (StorePlace p) => p.merchantName == 'Indomaret' && p.visits == 2);
-      expect(urek.totalSpent, 40000);
     });
   });
 }

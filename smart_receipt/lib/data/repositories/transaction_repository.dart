@@ -168,10 +168,22 @@ INNER JOIN ${DbTables.categories} c ON c.${CategoryCols.id} = t.${TransCols.cate
   }
 
   /// Menyimpan transaksi tanpa jejak OCR/AI (misalnya input manual).
-  Future<TransactionModel> insert(TransactionModel transaction) async {
+  Future<TransactionModel> insert(
+    TransactionModel transaction, {
+    List<TransactionItemModel> items = const <TransactionItemModel>[],
+  }) async {
     final Database db = await _db;
-    final int id = await db.insert(DbTables.transactions, transaction.toMap());
-    return transaction.copyWith(id: id);
+    return db.transaction((Transaction txn) async {
+      final int id =
+          await txn.insert(DbTables.transactions, transaction.toMap());
+      for (final TransactionItemModel item in items) {
+        await txn.insert(
+          DbTables.transactionItems,
+          item.copyWith(transactionId: id).toMap(),
+        );
+      }
+      return transaction.copyWith(id: id);
+    });
   }
 
   Future<TransactionModel?> getById(int id) async {
@@ -376,20 +388,6 @@ INNER JOIN ${DbTables.categories} c ON c.${CategoryCols.id} = t.${TransCols.cate
       'AND ABS(t.${TransCols.totalAmount} - ?) <= ? '
       'ORDER BY t.${TransCols.id} DESC',
       <Object?>[userId, DbDateUtils.dateToDb(date), total, tolerance],
-    );
-    return rows.map(TransactionModel.fromMap).toList();
-  }
-
-  /// Transaksi yang memiliki koordinat toko (untuk Peta Toko), terbaru dulu.
-  Future<List<TransactionModel>> getWithLocation(int userId) async {
-    final Database db = await _db;
-    final List<Map<String, Object?>> rows = await db.rawQuery(
-      '$_joinedSelect '
-      'WHERE t.${TransCols.userId} = ? '
-      'AND t.${TransCols.latitude} IS NOT NULL '
-      'AND t.${TransCols.longitude} IS NOT NULL '
-      'ORDER BY t.${TransCols.transactionDate} DESC, t.${TransCols.id} DESC',
-      <Object?>[userId],
     );
     return rows.map(TransactionModel.fromMap).toList();
   }

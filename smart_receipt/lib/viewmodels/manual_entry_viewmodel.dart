@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../core/utils/month_utils.dart';
 import '../data/models/category_model.dart';
 import '../data/models/recurring_transaction_model.dart';
+import '../data/models/transaction_item_model.dart';
 import '../data/models/transaction_model.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/recurring_repository.dart';
@@ -67,7 +68,9 @@ class ManualEntryViewModel extends ChangeNotifier with SafeChangeNotifier {
   /// sekarang dan bulan berikutnya dibuat otomatis oleh RecurringService.
   Future<bool> save({
     required String merchant,
-    required String amountText,
+    required String itemName,
+    required String quantityText,
+    required String unitPriceText,
     required DateTime date,
     required int? categoryId,
     required String notes,
@@ -77,14 +80,26 @@ class ManualEntryViewModel extends ChangeNotifier with SafeChangeNotifier {
     if (userId == null || _isSaving) return false;
 
     final String name = merchant.trim();
-    final double? amount = double.tryParse(amountText.replaceAll('.', ''));
+    final String purchasedItemName = itemName.trim();
+    final double? quantity =
+        double.tryParse(quantityText.replaceAll('.', '').trim());
+    final double? unitPrice =
+        double.tryParse(unitPriceText.replaceAll('.', '').trim());
+    final double amount =
+        quantity != null && unitPrice != null ? quantity * unitPrice : 0;
     final DateTime now = DateTime.now();
 
     String? error;
     if (name.length < 2) {
       error = 'Isi nama tempat atau keterangan (minimal 2 karakter).';
-    } else if (amount == null || amount <= 0 || amount > maxAmount) {
-      error = 'Isi jumlah yang valid (Rp 1 sampai Rp 100.000.000).';
+    } else if (purchasedItemName.length < 2) {
+      error = 'Isi nama barang (minimal 2 karakter).';
+    } else if (quantity == null || quantity <= 0 || quantity > 10000) {
+      error = 'Isi jumlah barang yang valid (1 sampai 10.000).';
+    } else if (unitPrice == null || unitPrice <= 0 || unitPrice > maxAmount) {
+      error = 'Isi harga satuan yang valid (Rp 1 sampai Rp 100.000.000).';
+    } else if (amount > maxAmount) {
+      error = 'Total transaksi melebihi Rp 100.000.000.';
     } else if (categoryId == null) {
       error = 'Pilih kategori terlebih dahulu.';
     } else if (date.isAfter(now)) {
@@ -106,13 +121,24 @@ class ManualEntryViewModel extends ChangeNotifier with SafeChangeNotifier {
           userId: userId,
           merchantName: name,
           transactionDate: date,
-          totalAmount: amount!,
+          totalAmount: amount,
           categoryId: categoryId!,
           isManualEdit: true,
           notes: notes.trim().isEmpty ? null : notes.trim(),
           createdAt: now,
           updatedAt: now,
         ),
+        items: <TransactionItemModel>[
+          TransactionItemModel(
+            transactionId: 0,
+            name: purchasedItemName,
+            quantity: quantity!,
+            unitPrice: unitPrice!,
+            totalPrice: amount,
+            categoryId: categoryId,
+            createdAt: now,
+          ),
+        ],
       );
       if (recurring) {
         await _recurring.insert(
@@ -131,8 +157,8 @@ class ManualEntryViewModel extends ChangeNotifier with SafeChangeNotifier {
       }
       await _budgetService.checkAndNotify(userId);
       _successMessage = recurring
-          ? 'Transaksi berulang disimpan.'
-          : 'Transaksi manual disimpan.';
+          ? 'Transaksi ini akan dicatat otomatis setiap bulan.'
+          : 'Transaksi tersimpan di Riwayat.';
       _isSaving = false;
       await load();
       return true;

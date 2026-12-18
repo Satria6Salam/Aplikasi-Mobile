@@ -242,7 +242,7 @@ class ScanViewModel extends ChangeNotifier with SafeChangeNotifier {
   Future<void> pickBatchAndProcess() async {
     if (isBusy) return;
     try {
-      final List<String> paths = await _pickerService.pickMany();
+      final List<String> paths = await _pickerService.pickMany(limit: maxBatch);
       if (paths.isEmpty) return;
       await startBatch(paths, source: ScanSource.gallery);
     } on ImagePickException catch (e) {

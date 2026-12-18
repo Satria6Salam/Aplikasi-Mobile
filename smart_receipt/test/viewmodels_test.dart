@@ -363,16 +363,26 @@ class FakeImageFormatService extends Fake implements ImageFormatService {
 }
 
 class FakeImagePickerService extends Fake implements ImagePickerService {
-  FakeImagePickerService({this.path, this.error});
+  FakeImagePickerService({this.path, this.paths, this.error});
 
   final String? path;
+  final List<String>? paths;
   final Object? error;
+  int? lastMultiPickLimit;
 
   @override
   Future<String?> pick(ScanSource source) async {
     final Object? failure = error;
     if (failure != null) throw failure;
     return path;
+  }
+
+  @override
+  Future<List<String>> pickMany({int? limit}) async {
+    lastMultiPickLimit = limit;
+    final Object? failure = error;
+    if (failure != null) throw failure;
+    return paths ?? <String>[];
   }
 }
 

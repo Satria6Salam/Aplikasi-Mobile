@@ -44,7 +44,6 @@ Widget routerApp(Widget home, List<String> visited) {
         AppRoutes.search,
         AppRoutes.priceCompare,
         AppRoutes.nearbyStores,
-        AppRoutes.storeMap,
         AppRoutes.categories,
         AppRoutes.scan,
         AppRoutes.history,
@@ -95,7 +94,6 @@ void main() {
           AppRoutes.search,
           AppRoutes.priceCompare,
           AppRoutes.nearbyStores,
-          AppRoutes.storeMap,
           AppRoutes.categories,
         },
       );
@@ -138,11 +136,12 @@ void main() {
         'Analisis',
         'Pencarian Lanjutan',
         'Bandingkan Harga',
-        'Peta Toko',
         'Kategori',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
+      expect(find.text('Peta Toko'), findsNothing);
+      expect(find.text('Toko tempat Anda berbelanja'), findsNothing);
     });
 
     testWidgets('mengetuk kartu membuka halamannya', (tester) async {

@@ -186,7 +186,8 @@ class _CameraScreenState extends State<CameraScreen> {
                       child: _SourceCard(
                         icon: AppIcons.folderOpen,
                         title: 'File',
-                        subtitle: 'Unggah dari penyimpanan perangkat',
+                        subtitle:
+                            'Pilih gambar dari folder Unduhan atau penyimpanan perangkat',
                         enabled: !busy,
                         onTap: () => _pick(ScanSource.file),
                       ),

@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../core/constants/db_constants.dart';
 import 'image_format_service.dart';
@@ -41,11 +45,12 @@ class ImagePickerService {
 
   /// Memilih beberapa foto struk dari galeri sekaligus. Daftar kosong bila
   /// pengguna membatalkan.
-  Future<List<String>> pickMany() async {
+  Future<List<String>> pickMany({int? limit}) async {
     try {
       final List<XFile> images = await _picker.pickMultiImage(
         imageQuality: 92,
         maxWidth: 2400,
+        limit: limit,
       );
       return images.map((XFile x) => x.path).toList();
     } on PlatformException {
@@ -79,10 +84,12 @@ class ImagePickerService {
           return image?.path;
         case ScanSource.file:
           final PlatformFile? file = await FilePicker.pickFile(
+            dialogTitle: 'Pilih file gambar struk',
             type: FileType.custom,
             allowedExtensions: ImageFormatService.supportedExtensions,
           );
-          return file?.path;
+          if (file == null) return null;
+          return await _readablePath(file);
       }
     } on PlatformException {
       throw const ImagePickException(
@@ -93,5 +100,23 @@ class ImagePickerService {
         'Gagal mengambil gambar. Silakan coba lagi.',
       );
     }
+  }
+
+  Future<String> _readablePath(PlatformFile file) async {
+    final String? path = file.path;
+    if (path != null && path.isNotEmpty) {
+      if (!path.contains('://')) return path;
+      final Uri uri = Uri.parse(path);
+      if (uri.scheme == 'file') return uri.toFilePath();
+    }
+
+    final Directory temporaryDirectory = await getTemporaryDirectory();
+    final String extension = p.extension(file.name);
+    final String destination = p.join(
+      temporaryDirectory.path,
+      'picked_${DateTime.now().microsecondsSinceEpoch}$extension',
+    );
+    await File(destination).writeAsBytes(await file.readAsBytes(), flush: true);
+    return destination;
   }
 }

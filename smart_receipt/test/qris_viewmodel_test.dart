@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_receipt/core/constants/db_constants.dart';
 import 'package:smart_receipt/data/models/qris_pending_model.dart';
 import 'package:smart_receipt/data/models/transaction_model.dart';
-import 'package:smart_receipt/services/geocoding_service.dart';
 import 'package:smart_receipt/services/mcc_categories.dart';
 import 'package:smart_receipt/viewmodels/auth_viewmodel.dart';
 import 'package:smart_receipt/viewmodels/qris_pending_viewmodel.dart';
@@ -28,23 +27,20 @@ void main() {
   late AuthViewModel auth;
   late QrisTransactionRepository txRepo;
   late FakeQrisPendingRepository pendingRepo;
-  late FakeQrisLocationService location;
   int saved = 0;
 
   setUp(() async {
     auth = await buildLoggedInAuth();
     txRepo = QrisTransactionRepository();
     pendingRepo = FakeQrisPendingRepository();
-    location = FakeQrisLocationService(result: sampleLocation());
     saved = 0;
   });
 
-  QrisViewModel vm({bool withLocation = true}) => QrisViewModel(
+  QrisViewModel vm() => QrisViewModel(
         authViewModel: auth,
         transactionRepository: txRepo,
         categoryRepository: FakeCategoryRepository(),
         pendingRepository: pendingRepo,
-        storeLocationService: withLocation ? location : null,
         onSaved: () => saved++,
         clock: () => DateTime(2026, 11, 23, 17),
       );
@@ -177,7 +173,9 @@ void main() {
       expect(t.isQris, isTrue);
       expect(t.merchantId, 'ID1020012345678');
       expect(t.storeBranch, 'Cabang Dinoyo');
-      expect(t.storeAddress, 'Malang');
+      expect(t.storeAddress, isNull);
+      expect(t.latitude, isNull);
+      expect(t.longitude, isNull);
       expect(t.notes, 'makan siang');
       expect(t.transactionDate, DateTime(2026, 11, 23));
       expect(t.isManualEdit, isFalse, reason: 'kategori tidak diubah');
@@ -185,45 +183,30 @@ void main() {
       expect(saved, 1);
     });
 
-    test('lokasi: GPS dipakai, tersimpan pada transaksi, dan diingat per NMID',
-        () async {
+    test('lokasi toko tidak dicari atau disimpan dari Scan QRIS', () async {
       final QrisViewModel q = vm();
       await q.onScanned(staticQris());
       await settle();
-      expect(q.locationStatus, QrisLocationStatus.found);
-      expect(location.gpsFlags.single, isTrue,
-          reason: 'memindai QRIS terjadi di toko');
-      expect(location.cacheKeys.single, 'qris:ID1020012345678');
 
       q.setAmount(20000);
       final QrisSaveResult? result = await q.save();
 
-      final TransactionModel t = result!.transaction!;
-      expect(t.latitude, closeTo(-7.9667, 1e-6));
-      expect(t.locationSource, LocationSource.nearby);
-      expect(location.rememberedAddresses.single, 'qris:ID1020012345678');
+      expect(result, isNotNull);
+      expect(result!.transaction!.storeAddress, isNull);
+      expect(result.transaction!.latitude, isNull);
+      expect(result.transaction!.longitude, isNull);
     });
 
-    test('lokasi tidak ditemukan tidak menghalangi penyimpanan', () async {
-      location.result = null;
+    test('QRIS statis menunggu struk tidak menyimpan lokasi toko', () async {
       final QrisViewModel q = vm();
       await q.onScanned(staticQris());
       await settle();
-      expect(q.locationStatus, QrisLocationStatus.notFound);
+      q.setWaitForReceipt(true);
 
-      q.setAmount(20000);
       final QrisSaveResult? result = await q.save();
 
-      expect(result!.transaction!.latitude, isNull);
-    });
-
-    test('tanpa layanan lokasi tetap bisa disimpan', () async {
-      final QrisViewModel q = vm(withLocation: false);
-      await q.onScanned(staticQris());
-      q.setAmount(20000);
-
-      expect((await q.save())!.transaction, isNotNull);
-      expect(q.locationStatus, QrisLocationStatus.idle);
+      expect(result!.pending!.city, 'Malang');
+      expect(result.pending!.hasLocation, isFalse);
     });
 
     test('QRIS dinamis langsung bisa disimpan tanpa mengetik', () async {
@@ -305,7 +288,7 @@ void main() {
       expect(p.merchantId, 'ID1020012345678');
       expect(p.mcc, '5812');
       expect(p.categoryId, idKonsumsi);
-      expect(p.hasLocation, isTrue, reason: 'titik GPS saat memindai disimpan');
+      expect(p.hasLocation, isFalse);
       expect(saved, 1);
     });
 
@@ -444,7 +427,9 @@ void main() {
       expect(t.source, TransactionSource.qris);
       expect(t.merchantId, 'ID1020099887766');
       expect(t.categoryId, idKonsumsi);
+      expect(t.storeAddress, isNull);
       expect(t.latitude, -7.97);
+      expect(t.storeAddress, isNull);
       expect(t.transactionDate, DateTime(2026, 11, 23));
       expect(pv.items, isEmpty);
       expect(pendingRepo.items, isEmpty);

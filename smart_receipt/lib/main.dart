@@ -218,7 +218,6 @@ Future<void> main() async {
     transactionRepository: transactionRepository,
     categoryRepository: categoryRepository,
     pendingRepository: qrisPendingRepository,
-    storeLocationService: storeLocationService,
     onSaved: () {
       dashboardViewModel.loadDashboard();
       final int? userId = authViewModel.currentUser?.id;

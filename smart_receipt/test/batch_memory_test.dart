@@ -6,7 +6,12 @@ import 'package:smart_receipt/services/ocr_service.dart';
 import 'package:smart_receipt/viewmodels/scan_viewmodel.dart';
 
 import 'viewmodels_test.dart'
-    show FakeOcrService, FakeTransactionRepository, buildScan, ocrOf;
+    show
+        FakeImagePickerService,
+        FakeOcrService,
+        FakeTransactionRepository,
+        buildScan,
+        ocrOf;
 
 const String struk1 =
     'INDOMARET BARAN\n06/11/2026\nXQZ Krii Ayam 3.500\nRoti Tawar 12.000\nTOTAL 15.500';
@@ -109,6 +114,43 @@ void main() {
   group('Pilihan susunan baris OCR', alternativeReadingTests);
 
   group('Scan banyak struk sekaligus', () {
+    test('foto pilihan diproses dan divalidasi satu per satu', () async {
+      final FakeTransactionRepository repo = FakeTransactionRepository();
+      final FakeOcrService ocr =
+          FakeOcrService(resultsByPath: <String, OcrResult>{
+        '/1.jpg': ocrOf(struk1),
+        '/2.jpg': ocrOf(struk2),
+        '/3.jpg': ocrOf(struk3),
+      });
+      final FakeImagePickerService picker = FakeImagePickerService(
+        paths: <String>['/1.jpg', '/2.jpg', '/3.jpg'],
+      );
+      final ScanViewModel scan = await buildScan(
+        ocr: ocr,
+        txRepo: repo,
+        pickerService: picker,
+      );
+
+      await scan.pickBatchAndProcess();
+      expect(picker.lastMultiPickLimit, ScanViewModel.maxBatch);
+      expect(scan.batchPosition, 1);
+      expect(scan.status, ScanStatus.ready);
+      expect(ocr.readPaths, <String>['/1.jpg']);
+
+      for (int position = 2; position <= 3; position++) {
+        expect(await scan.saveTransaction(), isTrue);
+        expect(await scan.processNextReadableInBatch(), isTrue);
+        expect(scan.batchPosition, position);
+        expect(scan.status, ScanStatus.ready);
+        expect(ocr.readPaths, hasLength(position));
+      }
+
+      expect(await scan.saveTransaction(), isTrue);
+      expect(await scan.processNextReadableInBatch(), isFalse);
+      expect(repo.stored, hasLength(3));
+      expect(ocr.readPaths, <String>['/1.jpg', '/2.jpg', '/3.jpg']);
+    });
+
     test('struk diproses berurutan; simpan lalu buka berikutnya', () async {
       final FakeTransactionRepository repo = FakeTransactionRepository();
       final FakeOcrService ocr =

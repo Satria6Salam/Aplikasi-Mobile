@@ -11,7 +11,6 @@ import '../data/repositories/qris_pending_repository.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../services/duplicate_detector.dart';
 import '../services/qris_parser.dart';
-import '../services/store_location_service.dart';
 import 'auth_viewmodel.dart';
 import 'safe_change_notifier.dart';
 
@@ -19,9 +18,6 @@ export '../services/qris_parser.dart' show QrisData, QrisError;
 
 /// Alasan kategori yang dipilih, untuk ditampilkan agar pengguna paham.
 enum CategorySuggestion { history, businessType, none }
-
-/// Tahapan pencarian lokasi toko dari QRIS.
-enum QrisLocationStatus { idle, searching, found, notFound }
 
 /// Hasil menyimpan: transaksi final, atau catatan yang menunggu struk.
 class QrisSaveResult {
@@ -35,8 +31,8 @@ class QrisSaveResult {
 }
 
 /// Mengelola alur Scan QRIS: membaca kode, menyiapkan formulir (kategori dari
-/// riwayat toko atau jenis usaha, lokasi dari GPS dan kota), memeriksa
-/// transaksi ganda, lalu menyimpan sebagai transaksi atau menunggu struk.
+/// riwayat toko atau jenis usaha), memeriksa transaksi ganda, lalu menyimpan
+/// sebagai transaksi atau menunggu struk.
 ///
 /// QRIS statis tidak memuat nominal, jadi pengguna mengetik sendiri, atau
 /// memilih mengisinya dari struk nanti. QRIS dinamis memuat nominal.
@@ -46,7 +42,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
     required TransactionRepository transactionRepository,
     required CategoryRepository categoryRepository,
     required QrisPendingRepository pendingRepository,
-    StoreLocationService? storeLocationService,
     QrisParser parser = const QrisParser(),
     this.onSaved,
     DateTime Function()? clock,
@@ -54,7 +49,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
         _transactions = transactionRepository,
         _categoryRepository = categoryRepository,
         _pendingRepository = pendingRepository,
-        _locationService = storeLocationService,
         _parser = parser,
         _clock = clock ?? DateTime.now,
         _detector = DuplicateDetector(transactionRepository);
@@ -65,7 +59,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
   final TransactionRepository _transactions;
   final CategoryRepository _categoryRepository;
   final QrisPendingRepository _pendingRepository;
-  final StoreLocationService? _locationService;
   final QrisParser _parser;
   final DateTime Function() _clock;
   final DuplicateDetector _detector;
@@ -85,8 +78,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
   DateTime _date = DateTime.now();
   String _notes = '';
   List<DuplicateMatch> _duplicates = const <DuplicateMatch>[];
-  StoreLocation? _location;
-  QrisLocationStatus _locationStatus = QrisLocationStatus.idle;
   bool _saving = false;
   String? _formError;
   int _token = 0;
@@ -102,8 +93,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
   bool get waitForReceipt => _waitForReceipt;
   DateTime get date => _date;
   List<DuplicateMatch> get duplicates => _duplicates;
-  StoreLocation? get location => _location;
-  QrisLocationStatus get locationStatus => _locationStatus;
   bool get isSaving => _saving;
   String? get formError => _formError;
 
@@ -150,8 +139,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
     _date = _today();
     _notes = '';
     _duplicates = const <DuplicateMatch>[];
-    _location = null;
-    _locationStatus = QrisLocationStatus.idle;
     safeNotify();
 
     await _prepare(parsed);
@@ -199,7 +186,7 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
     _suggestion = why;
     safeNotify();
 
-    await Future.wait(<Future<void>>[checkDuplicates(), lookupLocation()]);
+    await checkDuplicates();
   }
 
   CategoryModel? _categoryByName(String name) {
@@ -220,8 +207,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
     _waitForReceipt = false;
     _categoryId = null;
     _duplicates = const <DuplicateMatch>[];
-    _location = null;
-    _locationStatus = QrisLocationStatus.idle;
     _saving = false;
     safeNotify();
   }
@@ -269,7 +254,7 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
 
   void setNotes(String value) => _notes = value;
 
-  // ----------------------------------------------------- struk ganda & lokasi
+  // --------------------------------------------------------- struk ganda
 
   /// Memeriksa apakah transaksi serupa (tanggal, total, toko) sudah ada.
   Future<void> checkDuplicates() async {
@@ -298,43 +283,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
     }
     safeNotify();
   }
-
-  /// Mencari titik toko: GPS (Anda sedang di toko), nama toko, dan kota.
-  Future<void> lookupLocation() async {
-    final QrisData? data = _data;
-    final StoreLocationService? service = _locationService;
-    final int? userId = _userId;
-    if (data == null || service == null || userId == null) return;
-
-    final int token = _token;
-    _locationStatus = QrisLocationStatus.searching;
-    safeNotify();
-    try {
-      final StoreLocation? found = await service.lookup(
-        userId: userId,
-        merchantName: data.merchantName,
-        address: StoreAddress(
-          branchName: data.storeLabel,
-          city: data.city,
-          postalCode: data.postalCode,
-        ),
-        cacheAddress: _cacheKey(data),
-        useGps: true, // Memindai QRIS terjadi di toko.
-      );
-      if (token != _token || !identical(data, _data)) return;
-      _location = found;
-      _locationStatus = found == null
-          ? QrisLocationStatus.notFound
-          : QrisLocationStatus.found;
-    } catch (_) {
-      if (token != _token) return;
-      _locationStatus = QrisLocationStatus.notFound;
-    }
-    safeNotify();
-  }
-
-  String? _cacheKey(QrisData data) =>
-      data.merchantId == null ? null : 'qris:${data.merchantId}';
 
   // ---------------------------------------------------------------- simpan
 
@@ -375,7 +323,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
     safeNotify();
     try {
       final DateTime now = _clock();
-      final StoreLocation? loc = _location;
       final String notes = _notes.trim();
 
       final QrisSaveResult result;
@@ -388,9 +335,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
             merchantId: data.merchantId,
             mcc: data.mcc,
             categoryId: _categoryId,
-            latitude: loc?.point.latitude,
-            longitude: loc?.point.longitude,
-            locationSource: loc?.source,
             notes: notes.isEmpty ? null : notes,
             scannedAt: now,
           ),
@@ -409,11 +353,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
             createdAt: now,
             updatedAt: now,
             storeBranch: data.storeLabel,
-            storeAddress: data.city,
-            latitude: loc?.point.latitude,
-            longitude: loc?.point.longitude,
-            locationPrecision: loc?.precision.name,
-            locationSource: loc?.source,
             source: TransactionSource.qris,
             merchantId: data.merchantId,
           ),
@@ -421,16 +360,6 @@ class QrisViewModel extends ChangeNotifier with SafeChangeNotifier {
         result = QrisSaveResult.transaction(saved);
       }
 
-      // Ingat titik toko untuk NMID ini agar pemindaian berikutnya instan.
-      final String? key = _cacheKey(data);
-      if (loc != null && key != null) {
-        await _locationService?.remember(
-          userId: userId,
-          merchantName: data.merchantName,
-          address: key,
-          location: loc,
-        );
-      }
       _saving = false;
       safeNotify();
       onSaved?.call();

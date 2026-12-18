@@ -92,7 +92,6 @@ class QrisPendingViewModel extends ChangeNotifier with SafeChangeNotifier {
           notes: pending.notes,
           createdAt: now,
           updatedAt: now,
-          storeAddress: pending.city,
           latitude: pending.latitude,
           longitude: pending.longitude,
           locationSource: pending.locationSource,

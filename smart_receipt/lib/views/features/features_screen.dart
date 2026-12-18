@@ -131,13 +131,6 @@ List<FeatureSection> featureSections() => <FeatureSection>[
             subtitle: 'Toko di sekitar posisi HP Anda',
             route: AppRoutes.nearbyStores,
           ),
-          FeatureSpec(
-            icon: AppIcons.map,
-            color: const Color(0xFFE11D48),
-            title: 'Peta Toko',
-            subtitle: 'Toko tempat Anda berbelanja',
-            route: AppRoutes.storeMap,
-          ),
         ],
       ),
       FeatureSection(

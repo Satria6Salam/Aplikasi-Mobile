@@ -509,7 +509,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   RawTextSection(rawText: draft.rawText),
                   const SizedBox(height: AppSpacing.lg),
                   CustomButton(
-                    label: 'Simpan Transaksi',
+                    label: scan.inBatch
+                        ? 'Simpan & Lanjut (${scan.batchPosition}/${scan.batchTotal})'
+                        : 'Simpan Transaksi',
                     icon: AppIcons.check,
                     isLoading: scan.isSaving,
                     onPressed: _save,
