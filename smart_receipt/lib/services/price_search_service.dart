@@ -78,8 +78,12 @@ class PriceSearchService {
   final String endpoint;
   final Duration timeout;
   final Map<String, List<PriceOffer>> _cache = <String, List<PriceOffer>>{};
+  final Map<String, DateTime> _cacheTimes = <String, DateTime>{};
 
   bool get isConfigured => apiKey.trim().isNotEmpty;
+
+  /// Waktu hasil [item] terakhir diambil dari sumber online.
+  DateTime? fetchedAt(String item) => _cacheTimes[queryFor(item).toLowerCase()];
 
   /// Kata kunci pencarian: nama barang saja. Katalog Indomaret/Alfagift
   /// tidak terdaftar di Google Shopping (hasilnya dari Shopee, Lazada,
@@ -119,6 +123,7 @@ class PriceSearchService {
     final List<PriceOffer> offers = refine(query,
         parseResponse(utf8.decode(response.bodyBytes), response.statusCode));
     _cache[key] = offers;
+    _cacheTimes[key] = DateTime.now();
     return sortOffers(offers, chain: chain);
   }
 

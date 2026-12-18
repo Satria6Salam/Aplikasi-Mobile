@@ -43,6 +43,7 @@ Widget routerApp(Widget home, List<String> visited) {
         AppRoutes.analysis,
         AppRoutes.search,
         AppRoutes.priceCompare,
+        AppRoutes.productPriceInfo,
         AppRoutes.nearbyStores,
         AppRoutes.categories,
         AppRoutes.scan,
@@ -93,6 +94,7 @@ void main() {
           AppRoutes.analysis,
           AppRoutes.search,
           AppRoutes.priceCompare,
+          AppRoutes.productPriceInfo,
           AppRoutes.nearbyStores,
           AppRoutes.categories,
         },
@@ -136,6 +138,7 @@ void main() {
         'Analisis',
         'Pencarian Lanjutan',
         'Bandingkan Harga',
+        'Informasi Harga Barang',
         'Kategori',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
@@ -157,6 +160,25 @@ void main() {
       await pumpFrames(tester);
       expect(visited, <String>[AppRoutes.savings]);
       expect(find.text('Halaman ${AppRoutes.savings}'), findsOneWidget);
+    });
+
+    testWidgets('kartu informasi harga membuka pencarian harga barang',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 3000);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+      final List<String> visited = <String>[];
+
+      await tester.pumpWidget(routerApp(const FeaturesScreen(), visited));
+      await pumpFrames(tester);
+
+      await tester.tap(find.text('Informasi Harga Barang'));
+      await pumpFrames(tester);
+      expect(visited, <String>[AppRoutes.productPriceInfo]);
+      expect(
+        find.text('Halaman ${AppRoutes.productPriceInfo}'),
+        findsOneWidget,
+      );
     });
   });
 

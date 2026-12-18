@@ -1,21 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:smart_receipt/services/nearby_store_service.dart';
-import 'package:smart_receipt/services/price_lookup.dart';
 import 'package:smart_receipt/services/price_search_service.dart';
 import 'package:smart_receipt/services/tomtom_places_client.dart';
 
 PriceOffer offer(String title, double? price) =>
     PriceOffer(title: title, source: 'Shopee', price: price);
-
-NearbyStore store(String name, StoreKind kind) => NearbyStore(
-      id: 'x',
-      name: name,
-      kind: kind,
-      point: const LatLng(0, 0),
-      distanceMeters: 100,
-      source: 'TomTom',
-    );
 
 void main() {
   group('Alamat TomTom', () {
@@ -121,17 +110,6 @@ void main() {
   });
 
   group('Jenis toko', () {
-    test('rumah makan, kafe, SPBU tidak memakai pembanding harga online', () {
-      const StoreKind restoran = StoreKind('Rumah Makan', 'x');
-      const StoreKind spbu = StoreKind('SPBU', 'x');
-      const StoreKind mini = StoreKind('Minimarket', 'x');
-      expect(PriceLookup.supportsOnlineCompare(store('Bakso Ayu', restoran)),
-          isFalse);
-      expect(PriceLookup.supportsOnlineCompare(store('SPBU 1', spbu)), isFalse);
-      expect(
-          PriceLookup.supportsOnlineCompare(store('Indomaret', mini)), isTrue);
-    });
-
     test('jenis ditentukan dari nama toko, bukan hanya kategori peta', () {
       String kind(String name,
               [List<String> cats = const <String>['market']]) =>

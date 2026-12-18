@@ -121,8 +121,15 @@ List<FeatureSection> featureSections() => <FeatureSection>[
             icon: AppIcons.trendingUp,
             color: const Color(0xFFF59E0B),
             title: 'Bandingkan Harga',
-            subtitle: 'Harga barang antar toko',
+            subtitle: 'Bandingkan harga barang dari struk yang tercatat',
             route: AppRoutes.priceCompare,
+          ),
+          FeatureSpec(
+            icon: AppIcons.tag,
+            color: const Color(0xFF10B981),
+            title: 'Informasi Harga Barang',
+            subtitle: 'Cari harga barang dari toko online',
+            route: AppRoutes.productPriceInfo,
           ),
           FeatureSpec(
             icon: AppIcons.locate,

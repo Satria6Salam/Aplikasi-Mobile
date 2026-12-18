@@ -17,6 +17,7 @@ import '../../views/history/history_screen.dart';
 import '../../views/income/income_screen.dart';
 import '../../views/location/nearby_stores_screen.dart';
 import '../../views/price/price_comparison_screen.dart';
+import '../../views/price/product_price_info_screen.dart';
 import '../../views/qris/qris_pending_screen.dart';
 import '../../views/qris/qris_scan_screen.dart';
 import '../../views/savings/savings_screen.dart';
@@ -210,6 +211,11 @@ class AppRouter {
             state,
             PriceComparisonScreen(initialQuery: state.extra as String?),
           ),
+        ),
+        GoRoute(
+          path: AppRoutes.productPriceInfo,
+          pageBuilder: (context, state) =>
+              _page(state, const ProductPriceInfoScreen()),
         ),
         GoRoute(
           path: AppRoutes.nearbyStores,

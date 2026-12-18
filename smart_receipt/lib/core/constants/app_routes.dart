@@ -26,4 +26,5 @@ class AppRoutes {
   static const String incomes = '/incomes';
   static const String savings = '/savings';
   static const String priceCompare = '/price-compare';
+  static const String productPriceInfo = '/product-price-info';
 }
